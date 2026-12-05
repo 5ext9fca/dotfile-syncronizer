@@ -23,8 +23,8 @@ while (( $# ));do
   shift
 done
 dotfiles_python_init
-deployment_run "$((dry_run || plan_only))" dotfiles_request apply-entry-native \
-  style unix native_shell "$BASH" kind mirrors repo "$repo_root" owner_pid "$$" \
+deployment_run "$((dry_run || plan_only))" dotfiles_request mirror-entry-native \
+  style unix native_shell "$BASH" repo "$repo_root" owner_pid "$$" \
   dry "$dry_run" plan_only "$plan_only" mode "$mode" \
   config "${XDG_CONFIG_HOME:-$HOME/.config}" backup "${DOTFILES_BACKUP_DIR:-$HOME/.dotfiles-backups}" \
   results "$results" metadata "$stage_result_path" mirror_config "$mirror_config" \

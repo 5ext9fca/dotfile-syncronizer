@@ -32,14 +32,14 @@ class ApplyEntryTests(unittest.TestCase):
     def context(self, **changes):
         return dict(style='unix', native_shell='/bin/bash', dry='0', plan_only='0',
                     config='/config', backup='/backup', owner_pid='123', repo='/repo',
-                    selection=[], mirrors='0') | changes
+                    manager='apt', cargo_home='/cargo', npm_config='/npmrc', mirror_config='/mirrors') | changes
 
     def test_candidates_survive_execution_and_are_cleaned_on_failure(self):
         scratch = []
         native = Native()
 
         def plan(operation, context):
-            directory = Path(context['render_scratch'])
+            directory = Path(context['scratch'])
             self.assertTrue(directory.is_dir())
             scratch.append(directory)
             return [row('/target')], []
@@ -49,42 +49,31 @@ class ApplyEntryTests(unittest.TestCase):
             raise AdapterError('failed', 23)
 
         with patch('dotfiles_core.apply_entry.NativeExecution', return_value=native), \
-             patch('dotfiles_core.apply_entry.plan_request', side_effect=plan), \
+             patch('dotfiles_core.apply_entry.mirror_request', side_effect=plan), \
              patch('dotfiles_core.apply_entry.execute', side_effect=execute):
             with self.assertRaises(AdapterError):
-                request('apply-entry-native', self.context())
+                request('mirror-entry-native', self.context())
         self.assertFalse(scratch[0].exists())
 
     def test_plan_returns_contract_without_execution(self):
         with patch('dotfiles_core.apply_entry.NativeExecution', return_value=Native()), \
-             patch('dotfiles_core.apply_entry.plan_request', return_value=([row('/target')], [])), \
+             patch('dotfiles_core.apply_entry.mirror_request', return_value=([row('/target')], [])), \
              patch('dotfiles_core.apply_entry.execute') as execute:
-            value, lines = request('apply-entry-native', self.context(plan_only='1'))
+            value, lines = request('mirror-entry-native', self.context(plan_only='1'))
         self.assertEqual(value, '\n'.join(lines))
         self.assertEqual(Contract.load('apply-plan').read(value)[0]['target'], '/target')
         execute.assert_not_called()
 
-    def test_workflow_configuration_keeps_its_existing_session_path(self):
-        native = Native()
-        with patch('dotfiles_core.apply_entry.NativeExecution', return_value=native), \
-             patch('dotfiles_core.apply_entry.plan_request', return_value=([], [])) as plan, \
-             patch('dotfiles_core.apply_entry.execute', return_value=0) as execute:
-            context = self.context(style='windows', session='/workflow/configuration')
-            del context['backup']
-            request('apply-workflow-native', context)
-        self.assertEqual(plan.call_args.args[1]['session'], '/workflow/configuration')
-        self.assertEqual(execute.call_args.args[1], '/workflow/configuration')
-        self.assertEqual(native.calls, []) # Only selected roots are resolved by the planner.
+    def test_retired_workflow_configuration_is_rejected(self):
+        from dotfiles_core.errors import ProtocolError
+        with self.assertRaises(ProtocolError):
+            request('apply-workflow-native', self.context())
 
     def test_restore_uses_whole_native_boundary_without_planning(self):
         native = Native()
         with patch('dotfiles_core.apply_entry.NativeExecution', return_value=native):
-            request('apply-entry-native', self.context(restore='/journal', plan_only='1'))
-        self.assertEqual(native.calls, [('apply-restore', {'journal': '/journal', 'dry': True})])
-        with patch('dotfiles_core.apply_entry.NativeExecution', return_value=Native()):
-            with self.assertRaises(AdapterError) as failure:
-                request('apply-entry-native', self.context(restore='/journal', selection=['tool']))
-        self.assertEqual(failure.exception.exit_code, 2)
+            request('apply-restore-native', self.context(journal='/journal', dry='1'))
+        self.assertIn(('apply-restore', {'journal': '/journal', 'dry': True}), native.calls)
 
     def test_session_collision_uses_suffix_without_creating_directory(self):
         observed = []

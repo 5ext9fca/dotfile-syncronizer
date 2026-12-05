@@ -24,6 +24,14 @@
 
 默认 profile 是较小的已声明软件集合，*-full 选择平台适用的完整集合。安装依赖自动补齐；不应用配置、修改登录 shell、初始化持久镜像或启动 WSL。仅有 packages 阶段；--plan、--dry-run、--results、--resume 及 Windows 等价参数继续可用。
 
+原生 Ubuntu/APT 服务器可选固定的 `linux-server` 清单，保留完整清单中的开发工具、Docker CE 和 Tailscale，略去图形终端和桌面字体。使用包含该清单的 Viewer 预演：
+
+```bash
+./install/linux.sh --profile linux-server --dry-run --yes
+```
+
+若已安装的 Viewer 尚未包含该清单，可追加 `--catalog /path/to/dotfile-viewer/src/resources` 读取新版源码目录。
+
 ## Zsh 与插件
 
 Unix 普通 profile 选择 Zsh、fzf、Atuin、Starship 和 zoxide。macOS 使用系统 Zsh 和 Homebrew Antidote。Linux 和 WSL 的 APT 分支通过 Cargo 构建 Starship 与 Atuin，需预留编译时间。Linux 和 WSL 首次配置插件时执行：

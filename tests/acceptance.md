@@ -140,3 +140,7 @@ macOS ARM64、Python 3.14.10，安装本地 Viewer 0.2.0 wheel；`pip check` 通
 ## 2026-11-27 · 合并远端字体与 Windows 修复
 
 macOS ARM64、Python 3.14。重新安装合并后的 Viewer 后运行 `./install/macos.sh --dry-run`，packages 阶段完成预演。运行 `.venv/bin/python -m unittest discover -s tests/core`，163 项中 162 通过、1 项跳过。本轮未重跑完整严格套件或其他操作系统的原生检查。
+
+## 2026-12-06 Ubuntu Server 固定清单
+
+macOS、Python 3.14。Viewer 的 `./tests/check.sh --strict` 通过 28 项测试。使用 Viewer 源目录作为 catalog，按名称读取 linux-server，对比 linux-full 在 linux.apt/native 的选择并展开安装依赖，结果等于排除七项后的 35 项。Git 核对已有 profile 无差异。未执行 Ubuntu 实机预演或安装。

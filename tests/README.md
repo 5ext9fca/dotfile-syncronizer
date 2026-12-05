@@ -17,3 +17,9 @@ CI 仍禁用，原流程保留为 `.github/workflows/install.yml.disabled`，不
 按日期和变更整理的实际环境、检查结果及未执行范围见 [验收记录](acceptance.md)。本页只维护可复用的测试说明。
 
 测试前按[根 README 的准备步骤](../README.md#准备)从 GitHub 安装兼容的 dotfile-viewer。统一声明及快照实现的单元测试由 Viewer 维护，本项目继续验证安装、镜像、会话和组合快照流程。旧 v1 快照和公开 journal 恢复命令不再受支持。
+
+## macOS 安装性能基准
+
+在仓库根目录用 `.venv/bin/python tests/bench_install.py` 手动运行。需要 Python 3.14 和项目现有 Viewer 依赖。用 `--runs N` 设置每个场景的计时轮数（默认 3），用 `--baseline-checkout /path/to/checkout` 在同一解释器上交替测量两个版本。比较时使用干净的 checkout，并尽量保持主机空闲。基准读取各工作目录的实际代码，输出的提交号取自 HEAD。
+
+基准为 6 个 formula 和 6 个 cask 生成临时声明，通过公开的 macOS dry-run 入口和替身 Brew 检查全部已安装、各缺一个包两种场景。每次调用使用独立 HOME；意外命令和逐项决策偏差会使基准失败。每个版本、场景先预热一次。标准输出为逐行 JSON，包含环境、每轮秒数、中位数和范围。独立的非计时轮记录各类清单、逐包查询和报告发布调用数。墙钟时间供人工对照，常规 core 测试按调用次数检查规模回归。

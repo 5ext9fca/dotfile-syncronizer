@@ -2,6 +2,14 @@
 
 本文件记录各次变更的实际验证结果；历史记录不代表当前版本或未执行平台已通过验证。测试运行方法及 CI 状态见 [测试与验证](README.md)。
 
+## 安装性能基准（2026-12-06）
+
+macOS 27.2.1 arm64，Python 3.14.10，Viewer 0.2.0。运行 `.venv/bin/python -B tests/bench_install.py --baseline-checkout <70847b6 的本地 checkout>`，与 8d84846 安装入口交替计时，各预热一次并采样三次。首次创建基线副本时沙箱拒绝 Git 对象硬链接，改用 git clone --no-local 后完成。
+
+- 12 项均存在时，墙钟中位数 27.681 → 8.563 秒，逐包查询 36 → 0。缺一项 formula 和一项 cask 时，中位数 50.768 → 19.945 秒，逐包查询 36 → 6。当前版本两个场景各读取 6 次清单；两版本发布报告次数一致，分别为 19 和 21。全部逐项决策符合夹具预期。
+- 单版本模式另用 `--runs 1` 通过两个场景；该次验证与部分缺失场景的对照计时有重叠，耗时受本机负载影响。
+- `.venv/bin/python -B -m unittest discover -s tests/core -p test_native_observation.py` 通过 6 项，涵盖 2 项及 32 项的查询规模和再次选择。假 Brew 通过 sh 语法检查和 ShellCheck。已核对根 README、安装和测试文档及仓库指南。未跑完整 strict 套件、真实安装或其他平台原生测试。
+
 ## macOS Homebrew 状态查询（2026-12-06）
 
 macOS 27.2.1 arm64、Python 3.14.10、Viewer 0.2.0。使用临时 HOME，关闭 Homebrew 自动更新和统计，分别对基线 70847b6 和修改后的入口运行三次 dry-run。首次基线的临时 HOME 误置于测试 checkout 内，预检按预期拒绝；移到独立目录后重跑。

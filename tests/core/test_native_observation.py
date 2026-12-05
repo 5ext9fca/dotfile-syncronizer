@@ -88,6 +88,27 @@ class NativeObservationTests(unittest.TestCase):
             round_observer().observe(item, 'normal')
         self.assertEqual(failure.exception.exit_code, 124)
 
+    def test_inventory_queries_scale_by_method_and_refresh_each_round(self):
+        from dotfiles_core.install_planning import prepare
+        from dotfiles_core.native_installation import NativeInstallation
+
+        for size in (2, 32):
+            items = prepare([dict(id=f'tool-{i}', packages=f'tool-{i}', method=('brew', 'cask')[i % 2])
+                             for i in range(size)], mirrors=False, wsl=False)
+            adapter = FakeObservationAdapter({'install-state': {'state': ''}})
+            runner = NativeInstallation(adapter, 'macos|1|brew')
+            for missing in (set(), {'tool-0', 'tool-1'}):
+                adapter.calls.clear()
+                adapter.answers['brew-inventory'] = {'names': [row['id'] for row in items
+                                                               if row['id'] not in missing]}
+                selected = runner.select(items, 'all', 'normal')
+                self.assertEqual([row['action'] for row in selected],
+                                 ['install' if row['id'] in missing else 'skip' for row in items])
+                self.assertEqual([ctx['item']['method'] for op, ctx in adapter.calls
+                                  if op == 'brew-inventory'], ['brew', 'cask'])
+                self.assertEqual([ctx['item']['id'] for op, ctx in adapter.calls
+                                  if op == 'install-state'], sorted(missing))
+
     @unittest.skipUnless(sys.platform == 'darwin', 'native macOS adapter')
     def test_homebrew_selection_uses_native_inventory_and_refreshes(self):
         from pathlib import Path

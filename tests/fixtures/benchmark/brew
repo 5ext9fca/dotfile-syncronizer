@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+if [ "$*" = --prefix ]; then printf '%s\n' "$BENCH_PREFIX"; exit 0; fi
+case "${1-}:${2-}:${3-}:$#" in
+    list:--formula:--versions:3|list:--cask:--versions:3)
+        kind=${2#--}
+        [ -z "${BENCH_COUNTS:-}" ] || echo "$kind.inventory" >> "$BENCH_COUNTS"
+        awk '{print $0, "1.0"}' "$BENCH_PREFIX/$kind" ;;
+    list:--formula:--versions:4|list:--cask:--versions:4)
+        kind=${2#--}
+        [ -z "${BENCH_COUNTS:-}" ] || echo "$kind.package" >> "$BENCH_COUNTS"
+        grep -Fxq -- "$4" "$BENCH_PREFIX/$kind" || exit 1
+        printf '%s 1.0\n' "$4" ;;
+    *) echo "$*" >> "$BENCH_PREFIX/unexpected"; exit 91 ;;
+esac

@@ -2,6 +2,16 @@
 
 本文件记录各次变更的实际验证结果；历史记录不代表当前版本或未执行平台已通过验证。测试运行方法及 CI 状态见 [测试与验证](README.md)。
 
+## 安装计划 v8 与会话来源（2026-12-06）
+
+macOS 27.2.1 arm64，仓库虚拟环境 Python 3.14.10。
+
+- `./tests/check.sh --strict` 的 core 套件通过 30 项，失败 0 项，按主机跳过 24 项。Python 核心测试运行 167 个，跳过 1 个。初次单跑核心套件时，19 个声明夹具把计划生成的环境字段计入声明比较；修正后复测通过。
+- `./install/macos.sh --dry-run` 和 `./install/macos.sh --profile macos-full --dry-run` 均以 packages planned 结束。
+- 使用临时外部 catalog、独立备份目录和替身 brew，通过 macOS 入口运行名为 snapshot 的普通安装。安装命令按预设返回 23，状态输出提示续跑，同一 catalog 下的续跑预演成功。换用 v2 profile 后入口拒绝请求，未创建指定会话。临时夹具首次重复创建声明目录，修正后重新运行。
+- 通过临时快照验证完整恢复及仅配置恢复使用 snapshot 来源。首次断言从独立 Viewer apply 入口查找编排器会话失败；改用编排器仅配置恢复入口后通过。
+- 已复核根 README、安装、快照、工作流、契约文档及 AGENTS.md，更新了工作流与契约说明。修改的 Bash 脚本通过语法检查。本机未提供 ShellCheck 或 PowerShell，未运行 Windows、Linux 或 WSL 原生测试。
+
 ## Zsh 普通 profile 与本机交互迁移（2026-11-27）
 
 macOS ARM64，Python 3.14.10、系统 zsh 5.9，使用更新后的 Viewer 0.2.0 声明。

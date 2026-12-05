@@ -45,6 +45,7 @@ try {
     $Context = @{ProgramFiles=$Temp;VsInstallerRoot=$Temp}
     $Plan = @($Builder,$Runtime,$Root)
     foreach ($Item in $Plan) {
+        $Item.environment_status = 'eligible'
         $Item.schema_version = Get-DataContractVersion install-plan
         $Item.action = 'install'; $Item.reason = 'requested'
     }

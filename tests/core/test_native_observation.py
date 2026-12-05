@@ -36,15 +36,18 @@ class NativeObservationTests(unittest.TestCase):
 
     def test_command_fallback_and_environment_gate(self):
         adapter = FakeObservationAdapter({'install-state': {'state': ''}, 'install-command-probe': {'present': True}})
-        item = {'id': 'tool', 'method': 'script', 'probe_command': 'tool'}
+        item = {'id': 'tool', 'method': 'script', 'probe_command': 'tool',
+                'environment_status': 'eligible', 'reason': 'provided-by-host:display-only'}
         result = NativeObservation(adapter, 'context', 'unix', '/policy').observe(item, 'resume')
         self.assertEqual(result['action'], 'skip')
         self.assertEqual(result['state'], 'present')
         self.assertEqual(result['reason'], 'resume-already-installed')
         self.assertTrue(all(context['policy_path'] == '/policy' for _, context in adapter.calls))
         adapter.calls.clear()
-        result['reason'] = 'provided-by-host:host'
-        self.assertEqual(NativeObservation(adapter, '', 'unix').observe(result, 'resume'), result)
+        for gate in ('provided-by-host', 'environment-not-selected'):
+            result.update(reason='custom explanation', environment_status=gate)
+            for mode in ('normal', 'resume'):
+                self.assertEqual(NativeObservation(adapter, '', 'unix').observe(result, mode), result)
         self.assertEqual(adapter.calls, [])
 
     def test_windows_inventory_and_unix_docker_target_check(self):

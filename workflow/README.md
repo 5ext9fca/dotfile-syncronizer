@@ -30,7 +30,7 @@ bash workflow/status.sh /path/to/session
 .\install\windows.ps1 -Resume C:\Backups\installation-session -DryRun
 ```
 
-只有新普通安装 request v3 会话可以续跑；续跑读取当前声明并重新探测，不因旧报告成功而跳过。旧 request v2 会话仍可查看，必须重新启动安装；历史 journal 恢复命令已移除，既有资料保留。
+普通安装 request v4 会话按 session_kind 判定续跑资格。旧 v3 普通安装也可续跑；其中名为 snapshot 的请求缺少来源，应重新执行原安装或快照恢复命令；续跑读取当前声明并重新探测，不因旧报告成功而跳过。旧 request v2 会话仍可查看，必须重新启动安装；历史 journal 恢复命令已移除，既有资料保留。
 
 快照会话使用归档声明，不接受安装入口 resume。解决失败原因后重新执行同一归档的 restore。输出包含 workflow 会话路径及 Viewer 配置结果；失败后查看备份资料并人工处理，不再提供 journal 恢复命令。
 

@@ -42,6 +42,8 @@ class Session:
     # directory and creates/removes its ephemeral session here.
     context_directory: Path | None = None
 
+    session_kind: str = "install"
+
     @property
     def persistent(self) -> bool:
         return not self.dry or bool(self.results)
@@ -112,7 +114,7 @@ def _stages(session: Session, directory: Path, operations: Operations,
             emit: Callable[[str], None], clock: Callable[[], float]) -> SessionResult:
     selected = [stage.identity for stage in session.stages if stage.enabled]
     document = request_document(session.platform, session.profile, str(int(session.mirrors)),
-                                selected, session.parent, str(int(session.dry)))
+                                selected, session.parent, str(int(session.dry)), session.session_kind)
     if document is not None:
         operations.publish(directory / 'request.tsv', document + '\n')
     suffix = 'tsv' if session.style == 'unix' else 'json'

@@ -121,7 +121,7 @@ def restore_snapshot(path, current, shell, roots, backup, dry=False, configurati
                   Stage('configuration', True, '', 'configuration'))
         context = scratch / 'context'
         context.mkdir()
-        settings = Session(identity, session, 'snapshot', current.branch, style, dry, False, stages, context_directory=context)
+        settings = Session(identity, session, 'snapshot', current.branch, style, dry, False, stages, context_directory=context, session_kind="snapshot")
         operations = SnapshotSession(native, runner, directory, current, style, dry, snapshot, scratch, roots, session, install)
         operations.viewer = viewer
         operations.detach = detach

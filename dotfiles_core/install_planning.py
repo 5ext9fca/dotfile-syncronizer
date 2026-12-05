@@ -21,7 +21,7 @@ class PlanningError(CoreError):
 
 
 def excluded(item: Mapping[str, str]) -> bool:
-    return item.get('reason', '').startswith(('provided-by-host:', 'environment-not-selected:'))
+    return item.get('environment_status') in ('provided-by-host', 'environment-not-selected')
 
 
 def prepare(items: Sequence[Mapping[str, str]], mirrors: bool, wsl: bool) -> list[Item]:
@@ -32,13 +32,13 @@ def prepare(items: Sequence[Mapping[str, str]], mirrors: bool, wsl: bool) -> lis
     for declaration in items:
         item = dict(declaration)
         item.update(schema_version=version, action='install', reason='requested', source_origin='config',
-                    state='', detected_method='', detected_paths='', decision_reason='offline-preferred-method')
+                    environment_status='eligible', state='', detected_method='', detected_paths='', decision_reason='offline-preferred-method')
         if mirrors and item.get('mirror_url'):
             item.update(source_url=item['mirror_url'], source_origin='mirror')
         if wsl and item.get('wsl_provider'):
-            item.update(action='skip', reason='provided-by-host:' + item['wsl_provider'], state='provider:' + item['wsl_provider'])
+            item.update(action='skip', environment_status='provided-by-host', reason='provided-by-host:' + item['wsl_provider'], state='provider:' + item['wsl_provider'])
         elif item.get('environments') and environment not in item['environments'].split():
-            item.update(action='skip', reason='environment-not-selected:' + environment)
+            item.update(action='skip', environment_status='environment-not-selected', reason='environment-not-selected:' + environment)
         if excluded(item):
             item['decision_reason'] = item['reason']
         result.append(item)

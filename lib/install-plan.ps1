@@ -18,6 +18,8 @@ function Assert-InstallPlan {
     $Version = [string](Get-DataContractVersion install-plan)
     foreach ($Item in $Plan) {
         if ([string]$Item.schema_version -cne $Version) { throw 'Unsupported install plan record version' }
+        if ($Item.environment_status -cnotin @('eligible', 'provided-by-host', 'environment-not-selected') -or
+            ($Item.environment_status -cne 'eligible' -and $Item.action -cne 'skip')) { throw 'Invalid installation environment status or action' }
         if ($Item.action -cnotin @('install', 'upgrade', 'skip')) { throw 'Invalid install action' }
     }
 }

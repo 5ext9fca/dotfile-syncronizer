@@ -68,8 +68,15 @@ class Contract:
         records = self.read(document)
         if validate_plan and self.kind.endswith('-plan'):
             if any(record['schema_version'] != self.version for record in records):
-                raise ContractError('Unsupported plan record version')
+                raise ContractError('Unsupported plan record version; regenerate the plan')
         return document
+
+
+def valid_install_environment(item: Mapping[str, object]) -> bool:
+    status = item.get('environment_status')
+    return status == 'eligible' or (
+        status in ('provided-by-host', 'environment-not-selected') and item.get('action') == 'skip'
+    )
 
 
 def install_result_read(text: str) -> list[dict[str, str]]:

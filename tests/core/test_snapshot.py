@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
+from dotfiles_core.workflow_review import read_request, resume, ResumeError
 from dotfiles_core.errors import CoreError
 from dotfiles_core.snapshot import Platform, Snapshot, SnapshotError, capture, verify_archive
 from dotfiles_core.software import read_catalog, select, installation, installation_roots, validate, profile_selection, write_catalog
@@ -299,6 +300,16 @@ class NativeSnapshotTests(unittest.TestCase):
             self.assertNotEqual(guarded.returncode, 0)
             self.assertEqual((self.target / 'tool/value').read_text(), 'application edited')
 
+    def test_configuration_only_session_records_origin(self):
+        import shutil
+        from dotfiles_core.snapshot_entry import restore_snapshot
+        shell = shutil.which('powershell.exe' if os.name == 'nt' else 'bash')
+        with patch.dict(os.environ, self.env):
+            restore_snapshot(self.archive, self.platform, shell, dict(home=str(self.target)),
+                             self.base / 'backups', configuration_only=True)
+        session, = (self.base / 'backups').glob('workflow-*')
+        self.assertEqual(read_request(session)['session_kind'], 'snapshot')
+
     def test_mismatch_precedes_mutation(self):
         with zipfile.ZipFile(self.archive) as z:
             files = {i.filename: z.read(i) for i in z.infolist()}
@@ -338,6 +349,9 @@ class NativeSnapshotTests(unittest.TestCase):
         self.assertIn('install snapshot.fixture', (self.base / 'commands').read_text())
         reports = list((self.base / 'backups').rglob('workflow.tsv'))
         self.assertTrue(any('|configuration|blocked|' in p.read_text() for p in reports))
+        self.assertEqual(read_request(reports[0].parent)['session_kind'], 'snapshot')
+        with self.assertRaisesRegex(ResumeError, 'Snapshot'):
+            resume(reports[0].parent, 'macos', 'snapshot', 'unix')
         env['FIXTURE_EXIT'] = '0'
         success = subprocess.run(command, env=env, text=True, capture_output=True)
         self.assertEqual(success.returncode, 0, success.stdout + success.stderr)

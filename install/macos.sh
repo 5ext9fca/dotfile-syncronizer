@@ -76,8 +76,7 @@ find_homebrew() {
 
 selected_profile="${profile_override:-macos}"
 if [[ -n "$resume_session" ]];then
-  saved_request="$(workflow_request_read "$resume_session")"
-  selected_profile="$(printf '%s\n' "$saved_request" | cut -d '|' -f2)"
+  selected_profile="$(dotfiles_request workflow-resume-profile session "$resume_session")"
 fi
 profile="$(workflow_read_profile "$(workflow_profile_path "$repo_root" "$selected_profile")")"
 brew_cmd=''

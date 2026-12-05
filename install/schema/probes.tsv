@@ -1,7 +1,7 @@
 # state_pattern	action	reason
 ^$	install	requested
 ^present$	skip	already-installed
-^upgrade$	upgrade	existing-environment
+^upgrade$	skip	already-installed
 ^apt:[^|]+$	install	requested
 ^snap:[^|]+$	install	requested
 ^modify:[^|]+$	install	requested

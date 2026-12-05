@@ -61,13 +61,13 @@ class ProfileV2Tests(unittest.TestCase):
             with self.assertRaises(ContractError):
                 read_request(root)
 
-    def test_install_plan_v7_preserves_font_family(self):
+    def test_install_plan_preserves_font_family(self):
         items = read_items(ROOT / 'tests/fixtures/install/font-download', 'linux.apt')
         planned = install_prepare(items, False, False)
-        self.assertEqual(Contract.load('install-plan').version, '7')
+        self.assertEqual(Contract.load('install-plan').version, '8')
         fonts = [item for item in planned if item['method'] == 'font-download']
         self.assertTrue(fonts)
         for item in fonts:
             self.assertTrue(item['font_family'])
-            self.assertEqual(item['schema_version'], '7')
+            self.assertEqual(item['schema_version'], '8')
             self.assertIn(item['font_family'], Contract.load('install-plan').row(item))

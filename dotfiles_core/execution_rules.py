@@ -76,9 +76,9 @@ def install_decision(state: str, mode: str, probe_command: str = '', command_pre
                      discovery: bool = False) -> Decision:
     if mode not in ('normal', 'resume'):
         raise PolicyError('Invalid installation decision mode')
+    result = probe_result(state)
     if state == 'upgrade':
         state = 'present'
-    result = probe_result(state)
     action, reason = result['Action'], result['Reason']
     if action != 'skip' and command_present:
         action, reason = 'skip', 'already-installed'

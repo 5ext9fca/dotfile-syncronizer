@@ -45,7 +45,7 @@ class InstallConfigurationTests(unittest.TestCase):
     def test_shared_fixtures(self):
         fields = (ROOT / 'contracts/schema/install-plan.fields').read_text().splitlines()
         # These fields are assigned by planning, after declaration normalization.
-        planning = {'action', 'reason', 'source_origin', 'state', 'schema_version', 'decision_reason', 'source_url'}
+        planning = {'environment_status', 'action', 'reason', 'source_origin', 'state', 'schema_version', 'decision_reason', 'source_url'}
         with tempfile.TemporaryDirectory() as directory:
             for line in (FIXTURES / 'cases.tsv').read_text().splitlines():
                 if line.startswith('#') or not line:

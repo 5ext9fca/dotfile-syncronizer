@@ -16,6 +16,6 @@ def read_items(directory, platform, schema_directory=None):
     return _read_items(item_directory(directory), platform, **({'schema_directory': schema_directory} if schema_directory else {}))
 
 def raw_rows(items: list[dict[str, str]]) -> list[str]:
-    excluded = {'action', 'reason', 'source_origin', 'state', 'schema_version'}
+    excluded = {'environment_status', 'action', 'reason', 'source_origin', 'state', 'schema_version'}
     fields = [f for f in (ROOT / 'contracts/schema/install-plan.fields').read_text().splitlines() if f not in excluded]
     return ['|'.join(item.get(field, '') for field in fields) for item in items]

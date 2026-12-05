@@ -78,8 +78,7 @@ backup_root="${DOTFILES_BACKUP_DIR:-$HOME/.dotfiles-backups}"
 selected_profile="${profile_override:-linux}"
 if [[ -z "$profile_override" && -r /proc/sys/kernel/osrelease ]] && grep -qi microsoft /proc/sys/kernel/osrelease;then selected_profile=wsl;fi
 if [[ -n "$resume_session" ]];then
-  saved_request="$(workflow_request_read "$resume_session")"
-  selected_profile="$(printf '%s\n' "$saved_request" | cut -d '|' -f2)"
+  selected_profile="$(dotfiles_request workflow-resume-profile session "$resume_session")"
 fi
 profile="$(workflow_read_profile "$(workflow_profile_path "$repo_root" "$selected_profile")")"
 if command -v pacman >/dev/null 2>&1; then

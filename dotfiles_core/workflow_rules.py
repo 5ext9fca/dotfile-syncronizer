@@ -28,46 +28,14 @@ def read_profile(path: Path) -> dict[str, str]:
     from dotfile_viewer.api import catalog_root
     if path.parent.resolve() == (ROOT / 'workflow/profiles').resolve():
         path = catalog_root() / 'workflow/profiles' / path.name
-    if 'schema_version=3' in path.read_text(encoding='utf-8-sig').splitlines():
-        from dotfiles_core.software import profile_selection
-        from dotfiles_core.install_config import DeclarationError
-        try:
-            names = profile_selection(path)
-        except DeclarationError as exc:
-            raise WorkflowRuleError(str(exc)) from exc
-        return dict(schema_version='3', install=' '.join(names), components='none',
-                    shell='none', mirrors='none', wsl='none', wsl_profile='none')
-    if path.parent.resolve() == (ROOT / 'workflow/profiles').resolve():
-        raise WorkflowRuleError('Legacy profiles must migrate to schema_version=3 and software selection')
-    schema = {key: (pattern, required) for key, pattern, required in profile_fields()}
-    values: dict[str, str] = {}
-    for line in path.read_text(encoding='utf-8-sig').splitlines():
-        if not line or line.startswith('#'):
-            continue
-        key, separator, value = line.partition('=')
-        if not separator:
-            raise WorkflowRuleError('Workflow profile: expected key=value')
-        if key not in schema:
-            raise WorkflowRuleError(f'Unknown profile field {key}')
-        if key in values:
-            raise WorkflowRuleError(f'Duplicate profile field {key}')
-        if not re.fullmatch(schema[key][0], value):
-            raise WorkflowRuleError(f'Invalid profile {key}')
-        if key == 'install' and value not in ('none', 'all') and set(value.split()) & {'none', 'all'}:
-            raise WorkflowRuleError('Reserved install selector')
-        if key == 'components' and value != 'none' and any(pair.split(':')[0] == 'none' for pair in value.split()):
-            raise WorkflowRuleError('Reserved component selector')
-        if key == 'components':
-            components = [pair.split(':')[0] for pair in value.split(' ')]
-            if len(components) != len(set(components)):
-                raise WorkflowRuleError('Duplicate component')
-        values[key] = value
-    for key, (_, required) in schema.items():
-        if required == 'yes' and key not in values:
-            raise WorkflowRuleError(f'Missing profile field {key}')
-    if (values['wsl'] == 'none') != (values['wsl_profile'] == 'none'):
-        raise WorkflowRuleError('wsl and wsl_profile must both be enabled or none')
-    return {key: values[key] for key in schema if key in values}
+    from dotfiles_core.software import profile_selection
+    from dotfiles_core.install_config import DeclarationError
+    try:
+        names = profile_selection(path)
+    except DeclarationError as exc:
+        raise WorkflowRuleError(str(exc)) from exc
+    return dict(schema_version='3', install=' '.join(names), components='none',
+                shell='none', mirrors='none', wsl='none', wsl_profile='none')
 
 
 def profile_text(profile: dict[str, str]) -> list[str]:

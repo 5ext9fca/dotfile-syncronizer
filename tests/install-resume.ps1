@@ -8,7 +8,7 @@ $PreviousPath = $env:PATH; $PreviousState = $env:DOTFILES_TEST_PACKAGE_STATE
 try {
     $Fixture = New-FakeWinGet $Temp; $State = $Fixture.State
     $Report = Join-Path $State 'results'; $Calls = Join-Path $State 'installs'
-    $Plan = @('first','second','third') | ForEach-Object { @{schema_version=(Get-DataContractVersion install-plan); id=$_; method='winget'; packages=$_; source_repo='winget'; action='install'; reason='requested'; source_origin='config'} }
+    $Plan = @('first','second','third') | ForEach-Object { @{schema_version=(Get-DataContractVersion install-plan); environment_status="eligible"; id=$_; method='winget'; packages=$_; source_repo='winget'; action='install'; reason='requested'; source_origin='config'} }
     $null = New-Item -ItemType File (Join-Path $State 'fail-second')
     $Code=0
     try { Invoke-InstallPlan $Plan @{DryRun=$false} $Report } catch { $Code=Get-ExecutionExceptionCode $_.Exception }

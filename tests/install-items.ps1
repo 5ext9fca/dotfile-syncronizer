@@ -98,8 +98,8 @@ try {
     . (Join-Path $RepoRoot 'lib/install-command.ps1')
     Remove-Item (Join-Path $Fixture.State 'report-id')
     Set-Content (Join-Path $Fixture.State 'install-exit') 23
-    $Plan = @(@{ schema_version = (Get-DataContractVersion install-plan); id = 'first'; method = 'winget'; packages='first'; source_repo='winget'; action = 'install'; reason = 'requested' },
-              @{ schema_version = (Get-DataContractVersion install-plan); id = 'second'; method = 'winget'; packages='second'; source_repo='winget'; action = 'install'; reason = 'requested' })
+    $Plan = @(@{ schema_version = (Get-DataContractVersion install-plan); environment_status="eligible"; id = 'first'; method = 'winget'; packages='first'; source_repo='winget'; action = 'install'; reason = 'requested' },
+              @{ schema_version = (Get-DataContractVersion install-plan); environment_status="eligible"; id = 'second'; method = 'winget'; packages='second'; source_repo='winget'; action = 'install'; reason = 'requested' })
     $Results = Join-Path $TestTemp 'failure.txt'; $Failed = $false
     Set-Content (Join-Path $Fixture.State 'report-source') $Results
     try { Invoke-InstallPlan -Plan $Plan -Context @{ DryRun = $false } -ResultsPath $Results } catch { $Failed = $true }

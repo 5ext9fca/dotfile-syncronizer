@@ -2,7 +2,7 @@
 from pathlib import Path
 import json
 
-from dotfiles_core.contracts import Contract
+from dotfiles_core.contracts import valid_install_environment, Contract
 from dotfiles_core.errors import ProtocolError
 from dotfiles_core.protocol import Request, Result, write_json
 
@@ -19,6 +19,8 @@ def validate_item(item: object) -> None:
         raise ProtocolError('Invalid native installation item')
     if item.get('action') not in ('install', 'upgrade', 'skip'):
         raise ProtocolError('Invalid native installation action')
+    if not valid_install_environment(item):
+        raise ProtocolError('Invalid installation environment status or action')
     Contract.load('install-plan').row(item)
 
 

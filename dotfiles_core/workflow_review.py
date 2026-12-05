@@ -15,6 +15,9 @@ STATUSES = ('pending', 'running', 'success', 'planned', 'skipped', 'failed', 'bl
 UNFINISHED = ('failed', 'deferred', 'interrupted', 'running', 'blocked', 'pending')
 
 
+AMBIGUOUS_RETRY = "Historical session origin is unknown. Rerun the original installation or snapshot restore with the archive."
+
+
 class ResumeError(ContractError):
     exit_code = 2
 
@@ -25,9 +28,11 @@ def read_text(path: Path) -> str:
 
 def read_request(session: Path) -> dict[str, str]:
     text = read_text(session / 'request.tsv')
-    if text.startswith('# dotfiles|workflow-request|2\n'):
-        text = text.replace('# dotfiles|workflow-request|2', '# dotfiles|workflow-request|3', 1)
-    records = Contract.load('workflow-request').read(text)
+    schema = Contract.load('workflow-request')
+    version = text.partition('\n')[0].removeprefix('# dotfiles|workflow-request|')
+    if version in ('2', '3'):
+        schema = Contract(schema.kind, version, ('platform', 'profile', 'china_mirrors', 'selected_stages', 'resume_parent', 'dry_run'))
+    records = schema.read(text)
     if len(records) != 1:
         raise ContractError('Expected one workflow request')
     record = records[0]
@@ -35,6 +40,11 @@ def read_request(session: Path) -> dict[str, str]:
             or not re.fullmatch('[a-z][a-z0-9-]*', record['profile'])
             or record['china_mirrors'] not in ('0', '1') or record['dry_run'] not in ('0', '1')):
         raise ContractError('Invalid workflow request')
+    record['request_version'] = schema.version
+    if version in ('2', '3'):
+        record['session_kind'] = 'install' if version == '3' and record['profile'] != 'snapshot' else 'unknown'
+    elif record['session_kind'] not in ('install', 'snapshot'):
+        raise ContractError('Invalid workflow session kind')
     stages = record['selected_stages'].split(',')
     if len(stages) != len(set(stages)) or any(not re.fullmatch('[a-z][a-z0-9-]*', stage) for stage in stages):
         raise ContractError('Invalid selected stages')
@@ -92,21 +102,27 @@ def review(session: Path, style: str) -> list[dict]:
     return records
 
 
+def require_install_session(saved: dict[str, str]) -> None:
+    if saved['request_version'] == '2':
+        raise ResumeError('Legacy workflow sessions are read-only')
+    if saved['session_kind'] == 'unknown':
+        raise ResumeError(AMBIGUOUS_RETRY)
+    if saved['session_kind'] == 'snapshot':
+        raise ResumeError('Snapshot sessions require rerunning snapshot restore with the archive')
+
+
 def resume(session: Path, platform: str, profile: str, style: str,
            only: str = '', start: str = '', mirrors_explicit: bool = False, profile_explicit: bool = False) -> dict:
     if only or start or mirrors_explicit or profile_explicit:
         raise ResumeError('Resume cannot be combined with profile, stage or mirror selectors')
     session = session.resolve(strict=True)
     try:
-        if not read_text(session / 'request.tsv').startswith('# dotfiles|workflow-request|3\n'):
-            raise ResumeError('Legacy workflow sessions are read-only; start a new installation run')
         saved = read_request(session)
     except ResumeError:
         raise
     except (OSError, ContractError) as exc:
         raise ResumeError('Session has no valid resume request; use --from-stage manually') from exc
-    if saved['profile'] == 'snapshot':
-        raise ResumeError('Snapshot sessions require rerunning snapshot restore with the archive')
+    require_install_session(saved)
     if saved['platform'] != platform or saved['dry_run'] != '0':
         raise ResumeError('Resume requires a real session on the same platform/profile')
     records = {record['stage']: record for record in review(session, style)}
@@ -129,11 +145,11 @@ def filter_stages(stages: list[dict], selected: list[str]) -> list[dict]:
     return [dict(stage) if stage['Id'] in selected else {**stage, 'Enabled': False, 'Reason': 'resume-selection'} for stage in stages]
 
 
-def request_document(platform: str, profile: str, mirrors: str, selected: list[str], parent: str, dry: str) -> str | None:
+def request_document(platform: str, profile: str, mirrors: str, selected: list[str], parent: str, dry: str, session_kind: str = 'install') -> str | None:
     if not selected:
         return None
     record = {'platform': platform, 'profile': profile, 'china_mirrors': mirrors,
-              'selected_stages': ','.join(selected), 'resume_parent': parent, 'dry_run': dry}
+              'selected_stages': ','.join(selected), 'resume_parent': parent, 'dry_run': dry, 'session_kind': session_kind}
     return Contract.load('workflow-request').write([record])
 
 
@@ -183,10 +199,12 @@ def show_status(session: Path, style: str) -> list[str]:
     if retry:
         if (session / 'request.tsv').exists():
             request = read_request(session)
-            if request['profile'] == 'snapshot':
-                lines.append('Retry after resolving the cause: rerun snapshot restore with the original archive (use configuration-only for an apply session); installation resume is not supported.')
-            elif not read_text(session / 'request.tsv').startswith('# dotfiles|workflow-request|3\n'):
+            if request['request_version'] == '2':
                 lines.append('Legacy workflow session is read-only; start a new installation run. Historical journal restore commands are no longer available; existing backup files are retained.')
+            elif request['session_kind'] == 'unknown':
+                lines.append(AMBIGUOUS_RETRY)
+            elif request['session_kind'] == 'snapshot':
+                lines.append('Retry after resolving the cause: rerun snapshot restore with the original archive (use configuration-only for an apply session); installation resume is not supported.')
             elif request['dry_run'] == '1':
                 option = '--dry-run' if style == 'unix' else '-DryRun'
                 lines.append(f'Recheck after resolving the cause: rerun the original command with {option} and the same stage selection and mirror options (dry-run sessions cannot be resumed).')
@@ -199,10 +217,14 @@ def show_status(session: Path, style: str) -> list[str]:
     return lines
 
 
-OPERATIONS = frozenset(('workflow-status', 'workflow-request-read'))
+OPERATIONS = frozenset(('workflow-status', 'workflow-request-read', 'workflow-resume-profile'))
 
 
 def request(operation: str, context: dict) -> tuple[object, list[str]]:
+    if operation == 'workflow-resume-profile':
+        record = read_request(Path(context['session']))
+        require_install_session(record)
+        return record['profile'], [record['profile']]
     if operation == 'workflow-request-read':
         record = read_request(Path(context['session']))
         return record, [Contract.load('workflow-request').row(record)]

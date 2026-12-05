@@ -97,6 +97,8 @@ def request(operation: str, context: dict) -> tuple[object, list[str]]:
             item = records[0]
         else:
             item = dict(item)
+            if 'schema_version' not in item:
+                item.setdefault('environment_status', 'eligible')
             item.setdefault('schema_version', schema.version)
             item.setdefault('action', 'install')
             item.setdefault('reason', 'requested')

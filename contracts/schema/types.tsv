@@ -1,10 +1,10 @@
 # kind	version
-install-plan	7
+install-plan	8
 apply-plan	1
 install-result	2
 apply-result	1
 git-result	1
 stage-result	1
 command-result	1
-workflow-request	3
+workflow-request	4
 workflow-summary	1

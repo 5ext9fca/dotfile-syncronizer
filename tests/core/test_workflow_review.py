@@ -72,7 +72,7 @@ class WorkflowReviewTests(unittest.TestCase):
                     resume(self.session, platform, 'test', style)
                 self.assertIn('dry-run sessions cannot be resumed', '\n'.join(show_status(self.session, style)))
                 self.save(style, statuses=('success', 'success'))
-                (self.session / 'request.tsv').write_text(request_document(platform, 'test', '1', ['packages', 'configuration'], '', '0'))
+                (self.session / 'request.tsv').write_text(request_document(platform, 'test', '1', ['packages', 'configuration'], '', '0', 'snapshot'))
                 with self.assertRaises(ResumeError):
                     resume(self.session, platform, 'test', style)
 
@@ -89,17 +89,29 @@ class WorkflowReviewTests(unittest.TestCase):
     def test_snapshot_and_legacy_status_do_not_recommend_install_resume(self):
         self.save('unix')
         request_path = self.session / 'request.tsv'
-        request_path.write_text(request_document('macos', 'snapshot', '0', ['packages', 'configuration'], '', '0'))
+        request_path.write_text(request_document('macos', 'snapshot', '0', ['packages', 'configuration'], '', '0', 'snapshot'))
         shown = '\n'.join(show_status(self.session, 'unix'))
         self.assertIn('rerun snapshot restore', shown)
         self.assertNotIn('--resume', shown)
         with self.assertRaisesRegex(ResumeError, 'Snapshot'):
             resume(self.session, 'macos', 'snapshot', 'unix')
         self.save('unix')
-        request_path.write_text(request_path.read_text().replace('workflow-request|3', 'workflow-request|2'))
+        request_path.write_text('# dotfiles|workflow-request|2\nplatform|profile|china_mirrors|selected_stages|resume_parent|dry_run\nmacos|test|0|packages||0')
         shown = '\n'.join(show_status(self.session, 'unix'))
         self.assertIn('read-only', shown)
         self.assertNotIn('--resume', shown)
+
+    def test_snapshot_named_install_and_historical_requests(self):
+        self.save('unix')
+        path = self.session / 'request.tsv'
+        path.write_text(request_document('macos', 'snapshot', '0', ['packages', 'configuration'], '', '0'))
+        self.assertEqual(resume(self.session, 'macos', 'snapshot', 'unix')['profile'], 'snapshot')
+        header = '# dotfiles|workflow-request|3\nplatform|profile|china_mirrors|selected_stages|resume_parent|dry_run\n'
+        path.write_text(header + 'macos|snapshot|0|configuration||0')
+        with self.assertRaisesRegex(ResumeError, 'origin is unknown'):
+            resume(self.session, 'macos', 'snapshot', 'unix')
+        path.write_text(header + 'macos|custom|0|configuration||0')
+        self.assertEqual(resume(self.session, 'macos', 'custom', 'unix')['profile'], 'custom')
 
     def test_bad_request_rejected(self):
         self.save('unix')

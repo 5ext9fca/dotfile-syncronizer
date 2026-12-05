@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import time
 from pathlib import Path
 
-from dotfiles_core.contracts import Contract, ContractError, install_result_row
+from dotfiles_core.contracts import valid_install_environment, Contract, ContractError, install_result_row
 from dotfiles_core.errors import AdapterError, ProtocolError
 from dotfiles_core.execution_rules import execution_policy, execution_result
 from dotfiles_core.install_planning import Item
@@ -38,9 +38,11 @@ def execute(items: Sequence[Mapping[str, str]], *, dry: bool, resume: bool,
     items = plan_schema.read(plan_schema.write(items))
     for item in items:
         if str(item.get('schema_version')) != plan_schema.version:
-            raise ContractError('Unsupported install plan record version')
+            raise ContractError('Unsupported install plan record version; regenerate the plan')
         if item.get('action') not in ('install', 'upgrade', 'skip'):
             raise ContractError('Invalid install action')
+        if not valid_install_environment(item):
+            raise ContractError('Invalid installation environment status or action')
     if policy_path:
         execution_policy('*', 'install', Path(policy_path))
     else:

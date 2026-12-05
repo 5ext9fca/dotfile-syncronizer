@@ -1,6 +1,6 @@
 import unittest
 
-from dotfiles_core.contracts import Contract
+from dotfiles_core.contracts import Contract, ContractError
 from dotfiles_core.errors import AdapterError, ProtocolError
 from dotfiles_core.install_execution import execute
 from dotfiles_core.install_planning import prepare
@@ -25,13 +25,20 @@ class InstallationExecutionTests(unittest.TestCase):
 
     def test_native_optional_fields_keep_empty_defaults(self):
         received = []
-        item = {'schema_version': Contract.load('install-plan').version, 'id': 'tool',
+        item = {'schema_version': Contract.load('install-plan').version, 'id': 'tool', 'environment_status': 'eligible',
                 'method': 'winget', 'action': 'install', 'reason': 'requested'}
         result = execute([item], dry=True, resume=False, install=received.append,
                          observe=lambda value: value, emit=lambda text: None)
         self.assertEqual(result.exit_code, 0)
         self.assertEqual(received[0]['source_origin'], '')
         self.assertEqual(received[0]['detected_paths'], '')
+
+    def test_invalid_environment_precedes_dispatch(self):
+        for value in ('', 'unknown', 'provided-by-host', 'environment-not-selected'):
+            items = self.items()
+            items[-1]['environment_status'] = value
+            with self.subTest(value=value), self.assertRaisesRegex(ContractError, 'environment status'):
+                execute(items, dry=False, resume=False, install=self.fail, observe=self.fail)
 
     def items(self):
         return prepare([dict(id=name, method='winget', detected_paths='["old"]') for name in ('first', 'second', 'third')], False, False)

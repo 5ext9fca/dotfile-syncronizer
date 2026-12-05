@@ -77,7 +77,7 @@ try {
     # Current environment exclusions must remain excluded during resume.
     function Get-WindowsItemState { throw 'Excluded item must not be inspected' }
     foreach ($Reason in @('environment-not-selected:wsl', 'provided-by-host:windows-docker-desktop')) {
-        $Excluded = @{ reason=$Reason; action='skip'; method='winget' }
+        $Excluded = @{ environment_status=$Reason.Split(':')[0]; reason=$Reason; action='skip'; method='winget' }
         Assert ((Get-WindowsResumeItem $Excluded $Context).reason -eq $Reason) 'Resume lost environment gate'
     }
     . (Join-Path $PSScriptRoot '../lib/install-state.ps1')

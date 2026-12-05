@@ -35,4 +35,5 @@ action
 reason
 source_origin
 state
+environment_status
 schema_version

@@ -28,7 +28,7 @@ docker|skipped|0|discovered-installation|cask|manual|["/Applications/Docker.app"
 | workflow-request | 保存阶段选择、镜像模式和父会话，供人工续跑 |
 | workflow-summary | Unix 摘要读取的规范列定义 |
 
-install-plan 当前版本为 7：包含归一化的环境、方式与 `probe_command`，包含字体文件列表 `font_files` 和下载校验 family `font_family`，以及安装专用依赖 `install_depends_on`、`detected_method`、`detected_paths`、`decision_reason`；不再包含旧声明字段 `scope`、`check`。install-result 和 workflow-request 当前版本为 2；其他契约版本仍为 1，以 schema 为准。内部 install 计划行带 `schema_version=7`，apply 计划行带 `schema_version=1`，执行器在 dispatch 前拒绝不支持的版本。不接受旧的无封套 plan/detail report，也没有持久计划重放接口。
+install-plan 当前版本为 8：包含显式环境判定 `environment_status`（`eligible`、`provided-by-host`、`environment-not-selected`）、归一化的环境、方式与 `probe_command`，包含字体文件列表 `font_files` 和下载校验 family `font_family`，以及安装专用依赖 `install_depends_on`、`detected_method`、`detected_paths`、`decision_reason`；不再包含旧声明字段 `scope`、`check`。install-result 当前版本为 2，workflow-request 为 4；其他契约版本仍为 1，以 schema 为准。内部 install 计划行带 `schema_version=8`，apply 计划行带 `schema_version=1`，执行器在 dispatch 前拒绝不支持的版本。不接受旧的无封套 plan/detail report，也没有持久计划重放接口。
 
 `dotfiles_core/contracts.py` 为状态查询提供显式 install-result v1 只读兼容适配，按历史 schema 校验后补空的新字段。它不推测历史证据，不改写历史文件，不让通用契约读取器或执行器接受旧计划。未知版本和坏列仍拒绝。
 
@@ -64,8 +64,8 @@ Bash capture 目录包含 stdout、stderr 和 command.result；PowerShell 返回
 
 新增字段或版本时同时检查两端 reader/writer、消费者和共享夹具；不要只改 Markdown 或单个输出点。配置生成任务通常不需要修改 contracts。原子发布只保证单文件快照，不保证多份报告同时更新或断电落盘。完整边界见 [架构文档](../docs/architecture.md)。
 
-核心/原生临时 JSON 协议版本独立于持久数据契约。其请求只在当前调用中有效；不是保存计划、重放或迁移会话格式。安装计划仍为 v7，普通安装续跑请求为 v3，v2 仅可查看。
+核心/原生临时 JSON 协议版本独立于持久数据契约。其请求只在当前调用中有效；不是保存计划、重放或迁移会话格式。安装计划为 v8。workflow-request v4 的 `session_kind` 由入口写为 `install` 或 `snapshot`。v3 普通安装仍可人工续跑；名为 snapshot 的 v3 请求无法区分来源，应手动重跑原命令。v2 仅可查看。
 
 ## 配置快照
 
-ZIP manifest v1 由 `dotfiles_core/snapshot.py` 定义，独立于上述执行计划和报告。保存软件声明副本、平台及配置内容摘要；详见 [快照](../snapshot/README.md)。普通安装 request v3 支持续跑，v2 仅可查看。快照会话必须使用原归档重新 restore，不能交给安装入口 resume。
+ZIP manifest v2 由 Viewer 定义，独立于上述执行计划和报告。保存软件声明副本、平台及配置内容摘要；详见 [快照](../snapshot/README.md)。快照会话必须使用原归档重新 restore，不能交给安装入口 resume。

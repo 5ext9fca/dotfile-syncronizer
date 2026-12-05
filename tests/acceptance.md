@@ -2,6 +2,15 @@
 
 本文件记录各次变更的实际验证结果；历史记录不代表当前版本或未执行平台已通过验证。测试运行方法及 CI 状态见 [测试与验证](README.md)。
 
+## runtime-check 启动开销（2026-12-06）
+
+macOS 27.2.1 arm64，Python 3.14.10，Viewer 0.2.0。用 `.venv/bin/python -B tests/bench_install.py --baseline-checkout <8985b88 checkout>` 比较基线和带快速路径的工作树，各预热一次、交替计时三次。单独启动 runtime-check 各十次的平均耗时为 42.8 → 17.6 毫秒。
+
+- 全部已安装时中位数 8.861 → 7.803 秒，范围分别为 8.836–8.926 和 7.768–7.804 秒。各缺一个包时中位数 14.377 → 12.942 秒，范围分别为 14.336–14.415 和 12.890–12.964 秒。逐项决策均符合预期。
+- 独立诊断轮中两个版本的次数一致。两场景按 runtime-check、native-input、native-result 顺序分别为 31/30/30 和 41/40/40，报告发布 19 和 21 次，清单均读 6 次，逐包查询分别为 0 和 6 次。
+- `.venv/bin/python -B -m unittest discover -s tests/core -p test_runtime.py` 通过 9 项、跳过 1 项，另检查 runtime-check 多余参数退出码为 2。默认及 macos-full 的 macOS 安装入口 dry-run 均以 packages planned 结束。首次运行受沙箱阻断 Homebrew 统计域名影响，关闭统计和自动更新后重跑成功。
+- 已核对根 README、安装和测试文档及 AGENTS.md，更新测试文档中的诊断指标。本次未运行完整 strict 套件、真实安装或其他平台原生测试。
+
 ## 安装性能基准（2026-12-06）
 
 macOS 27.2.1 arm64，Python 3.14.10，Viewer 0.2.0。运行 `.venv/bin/python -B tests/bench_install.py --baseline-checkout <70847b6 的本地 checkout>`，与 8d84846 安装入口交替计时，各预热一次并采样三次。首次创建基线副本时沙箱拒绝 Git 对象硬链接，改用 git clone --no-local 后完成。

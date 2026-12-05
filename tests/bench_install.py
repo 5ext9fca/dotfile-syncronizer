@@ -67,7 +67,8 @@ def run(checkout, base, missing, count=False):
             if not calls['publish-report']:
                 raise RuntimeError('Report counter did not observe any publications')
             return {key: calls[key] for key in ('formula.inventory', 'cask.inventory',
-                    'formula.package', 'cask.package', 'publish-report')}
+                    'formula.package', 'cask.package', 'publish-report',
+                    'runtime-check', 'native-input', 'native-result')}
         return elapsed
 
 

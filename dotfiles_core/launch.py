@@ -13,6 +13,9 @@ def main():
     if sys.version_info[:2] < (3, 14):
         print("error: Python >=3.14 is required; prepare .venv or set DOTFILES_PYTHON.", file=sys.stderr)
         return 2
+    if sys.argv[1:] == ["runtime-check"]:
+        print(sys.executable)
+        return 0
     from dotfiles_core.cli import main as core_main
     return core_main()
 

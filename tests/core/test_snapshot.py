@@ -343,6 +343,19 @@ class NativeSnapshotTests(unittest.TestCase):
         brew.chmod(0o700)
         env = dict(self.env, PATH=str(binary) + os.pathsep + os.environ['PATH'], FIXTURE_LOG=str(self.base / 'commands'), FIXTURE_EXIT='23')
         command = ['bash', str(ROOT / 'snapshot/snapshot.sh'), 'restore', '--snapshot', str(self.archive)]
+        destination = self.target / 'tool/value'
+        destination.parent.mkdir()
+        destination.write_text('existing')
+        alias = self.target / 'alias'
+        os.link(destination, alias)
+        guarded = subprocess.run(command, env=env, text=True, capture_output=True)
+        self.assertNotEqual(guarded.returncode, 0)
+        self.assertIn('--detach-hardlink', guarded.stdout + guarded.stderr)
+        self.assertFalse(Path(env['FIXTURE_LOG']).exists())
+        self.assertEqual(alias.read_text(), 'existing')
+        alias.unlink()
+        destination.unlink()
+        destination.parent.rmdir()
         failed = subprocess.run(command, env=env, text=True, capture_output=True)
         self.assertEqual(failed.returncode, 23, failed.stdout + failed.stderr)
         self.assertFalse((self.target / 'tool').exists())

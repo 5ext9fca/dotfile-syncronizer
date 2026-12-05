@@ -41,12 +41,11 @@ def native_values(platform, shell):
 
 
 class SnapshotSession:
-    def __init__(self, native, runner, directory, platform, style, dry, snapshot, scratch, roots, session, install):
+    def __init__(self, native, runner, directory, platform, style, dry, install, preparation, viewer, lease, detach):
         self.native, self.runner, self.directory = native, runner, directory
         self.platform, self.style, self.dry = platform, style, dry
-        self.snapshot, self.scratch, self.roots, self.session, self.install = snapshot, scratch, roots, session, install
-        self.viewer = None
-        self.detach = False
+        self.install, self.preparation = install, preparation
+        self.viewer, self.lease, self.detach = viewer, lease, detach
 
     def publish(self, path, text, mode='replace'):
         self.native.publish(str(path), text, mode)
@@ -63,9 +62,9 @@ class SnapshotSession:
                     if result.exit_code:
                         raise AdapterError('Snapshot software installation failed', result.exit_code)
                 packages_run(self.style, self.platform.branch, self.dry, refresh, install,
-                             NativePreparation(self.runner.adapter.operations['install-command'][0]))
+                             self.preparation)
                 return StageExecution(0)
-            result = self.viewer.apply(dry=self.dry, detach=self.detach)
+            result = self.viewer.apply(dry=self.dry, detach=self.detach, lease=self.lease)
             self.publish(report, json.dumps(result, ensure_ascii=False))
             return StageExecution(0)
         except (CoreError, OSError, ValueError) as exc:
@@ -114,20 +113,16 @@ def restore_snapshot(path, current, shell, roots, backup, dry=False, configurati
             runner = native_installation(style, shell, preflight.install_context)
         from dotfiles_core.workflow_preflight import assert_output
         assert_output(str(session), [str(ROOT), str(input_path), *map(str, destinations.values())], preflight, paths, style)
-        viewer.preview()
-        if not dry and not detach and any(row['detach_required'] for row in viewer.preview()['items']):
+        preview = viewer.preview()
+        if not dry and not detach and any(row['detach_required'] for row in preview['items']):
             raise SnapshotError('Confirm --detach-hardlink before installing or applying a snapshot')
         stages = (Stage('packages', not configuration_only and install != 'none', 'configuration-only' if configuration_only else '', 'packages'),
                   Stage('configuration', True, '', 'configuration'))
         context = scratch / 'context'
         context.mkdir()
         settings = Session(identity, session, 'snapshot', current.branch, style, dry, False, stages, context_directory=context, session_kind="snapshot")
-        operations = SnapshotSession(native, runner, directory, current, style, dry, snapshot, scratch, roots, session, install)
-        operations.viewer = viewer
-        operations.detach = detach
-        # Explicit nesting is used when the API caller, rather than a native wrapper, owns the lease.
-        original_apply = viewer.apply
-        viewer.apply = lambda **kwargs: original_apply(lease=lease, **kwargs)
+        operations = SnapshotSession(native, runner, directory, current, style, dry, install,
+                                     NativePreparation(shell), viewer, lease, detach)
         result = session_run(settings, operations)
         if result.exit_code:
             raise AdapterError('Snapshot restore failed; inspect the session and rerun with the snapshot after resolving the cause', result.exit_code)

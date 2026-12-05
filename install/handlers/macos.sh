@@ -33,8 +33,7 @@ install_bootstrap() {
     printf 'DRY RUN: install Homebrew using %s\n' "$url"
   else
     policy="$(install_execution_policy homebrew download)"
-    script="$(command_capture "${policy%%|*}" curl -fsSL "$url")"
+    script="$(command_capture "${policy%%|*}" curl -fsSL "$url")" || return
     install_run "$context" /bin/bash -c "$script"
-    [[ -x "$(install_context "$context" 3)" ]] || { printf 'error: Homebrew executable not found after installation\n' >&2; return 1; }
   fi
 }

@@ -23,6 +23,13 @@ class StageResultTests(unittest.TestCase):
         self.assertEqual(complete['retry_stage'], '')
         self.assertEqual(complete['report'], 'present')
 
+    def test_platform_code_limits(self):
+        text = initial_stage('packages', '')
+        for style, invalid in [('unix', (-1, 256)), ('windows', (-0x80000001, 0x100000000))]:
+            for code in invalid:
+                with self.subTest(style=style, code=code), self.assertRaises(ContractError):
+                    finish_stage(text, code, False, '', False, style)
+
     def test_invalid_fields_and_duplicates(self):
         base = read_stage(initial_stage('packages', ''))
         schema = Contract.load('stage-result')

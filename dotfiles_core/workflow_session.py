@@ -170,21 +170,24 @@ def _stages(session: Session, directory: Path, operations: Operations,
             try:
                 exists = report.is_file() if session.style == 'unix' else report.exists()
                 document = finish_stage(metadata.read_text(encoding='utf-8-sig'), code,
-                                        session.dry, str(report), exists)
+                                        session.dry, str(report), exists, session.style)
                 operations.publish(metadata, document + '\n')
-                artifacts = read_stage(document)
+                artifacts = read_stage(document, session.style)
+                fields = {item['key']: item['value'] for item in artifacts}
+                row.update(status=fields['status'], exit_code=int(fields['exit_code']))
+                if code:
+                    row['reason'] = reason if session.style == 'windows' and reason else fields['reason']
                 for key in ('child_report', 'recovery_journal'):
                     row[key] = ','.join(item['value'] for item in artifacts if item['key'] == key)
             except (ContractError, OSError, UnicodeError):
                 code = 65
-                reason = 'invalid-stage-result'
+                outcome = execution_result(code, session.dry)
+                row.update(status=outcome['Status'], exit_code=code,
+                           reason='invalid-stage-result' if session.style == 'windows' else outcome['Reason'])
                 emit(f'error: invalid stage result: {metadata}')
-            outcome = execution_result(code, session.dry)
-            row.update(status=outcome['Status'], exit_code=code)
             if code:
                 stopped = code
                 retry = stage.identity
-                row['reason'] = reason if session.style == 'windows' and reason else outcome['Reason']
             if session.persistent:
                 row['log'] = str(log)
                 row['report'] = str(report) if (report.is_file() if session.style == 'unix' else report.exists()) else ''

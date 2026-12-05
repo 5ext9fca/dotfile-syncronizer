@@ -92,6 +92,25 @@ class WorkflowPackageTests(unittest.TestCase):
             self.assertEqual(os.environ['DOTFILES_TEST_ENV_EXISTING'], 'original')
             self.assertNotIn('DOTFILES_TEST_ENV_NEW', os.environ)
 
+    def test_windows_resume_dispatches_final_selection_once(self):
+        context = dict(RepoRoot='/repo', Profile={'install': 'tool'}, DryRun=True,
+                       InstallContext={'DryRun': True}, Resume='/previous')
+        with patch('dotfiles_core.workflow_packages.native_installation') as factory:
+            runner = factory.return_value
+            runner.plan.return_value = [{'id': 'tool'}]
+            runner.execute.return_value.exit_code = 0
+            request('workflow-packages-native', dict(native_shell=sys.executable, style='windows',
+                    native_context=context, report='report'))
+            self.assertEqual(runner.plan.call_args.args[-1], 'resume')
+            runner.execute.assert_called_once_with(runner.plan.return_value, resume=False, results='report')
+
+    def test_conflicting_dry_run_stops_before_refresh(self):
+        context = dict(RepoRoot='/repo', Profile={'install': 'tool'}, DryRun=True, InstallContext={'DryRun': False})
+        with patch('dotfiles_core.workflow_packages.native_installation') as factory:
+            with self.assertRaisesRegex(ProtocolError, 'Conflicting'):
+                request('workflow-packages-native', dict(native_shell=sys.executable, style='windows', native_context=context))
+            factory.return_value.plan.assert_not_called()
+
     def test_invalid_dry_run_flag_cannot_reach_native_preparation(self):
         with patch('dotfiles_core.workflow_packages.NativePreparation') as native:
             with self.assertRaises(ProtocolError):

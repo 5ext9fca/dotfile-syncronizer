@@ -54,6 +54,7 @@ def execute(items: Sequence[Mapping[str, str]], *, dry: bool, resume: bool,
         if publish is not None:
             publish(result_schema.from_rows('\n'.join([*completed, extra] if extra else completed)))
 
+    processed = set()
     for original in items:
         item = dict(original)
         started = clock()
@@ -66,6 +67,12 @@ def execute(items: Sequence[Mapping[str, str]], *, dry: bool, resume: bool,
                 refreshed = observe(item)
                 if refreshed.get('id') != original['id']:
                     raise AdapterError('Installation observation identity mismatch', 65)
+                if original['action'] == 'skip' and refreshed['action'] != 'skip':
+                    missing = set(original['install_depends_on'].split()) - processed
+                    if missing:
+                        message = 'Installation dependencies require replanning: ' + ', '.join(sorted(missing))
+                        emit(message)
+                        raise AdapterError(message, 65)
                 item = refreshed
                 reason = item['reason']
             except (AdapterError, ProtocolError) as exc:
@@ -91,6 +98,7 @@ def execute(items: Sequence[Mapping[str, str]], *, dry: bool, resume: bool,
         elapsed = str(max(0, int(clock() - started)))
         row = install_result_row(item, status, elapsed, reason, observed)
         completed.append(row)
+        processed.add(item['id'])
         snapshot()
         if style == 'windows':
             emit('Result ' + row)

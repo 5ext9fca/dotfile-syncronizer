@@ -36,6 +36,23 @@ grep -Fq '<snap> <install> <helix> <--classic>' "$test_tmp/linux.apt"
 grep -Fq 'CODEX_NON_INTERACTIVE=1 sh -s --' "$test_tmp/linux.apt"
 grep -Fq 'https://opencode.ai/install' "$test_tmp/linux.apt"
 grep -Fq 'https://mirrors.ustc.edu.cn/misc/brew-install.sh' "$test_tmp/macos"
+# Bootstrap success follows the command policy even when the brew path is absent.
+# shellcheck disable=SC2329
+(
+  command_capture() { printf 'exit 0'; }
+  while IFS= read -r record; do
+    if [[ "$(install_field "$record" method)" == homebrew ]]; then
+      install_bootstrap "$record" "macos|0|$test_tmp/missing-brew||" > "$test_tmp/bootstrap"
+      grep -Fq '</bin/bash> <-c> <exit 0>' "$test_tmp/bootstrap"
+      install_run() { return 23; }
+      if install_bootstrap "$record" "macos|0|$test_tmp/missing-brew||"; then exit 1; else [[ $? == 23 ]]; fi
+      command_capture() { return 42; }
+      if install_bootstrap "$record" "macos|0|$test_tmp/missing-brew||"; then exit 1; else [[ $? == 42 ]]; fi
+      exit 0
+    fi
+  done <<< "$plan"
+  exit 1
+)
 # Check per-item custom repository arguments and explicit upstream cargo source.
 plan="$(install_items_plan "$repo_root/tests/fixtures/install/pacman" linux.pacman 0 0 0)"
 install_dispatch pacman "$plan" 'linux.pacman|1|||' > "$test_tmp/custom"

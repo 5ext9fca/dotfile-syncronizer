@@ -51,14 +51,14 @@ def execute(rows: list[dict], session: str, dry: bool, results: str, metadata: s
     native.validate_outputs(rows, results, metadata)
     if metadata:
         if native.exists(metadata):
-            read_stage(native.read(metadata))
+            read_stage(native.read(metadata), style)
         else:
             native.publish(metadata, initial_stage('apply', results), 'create')
     journal = os.path.join(session, 'journal.tsv' if style == 'unix' else 'journal.jsonl')
     if not dry and rows:
         native.start(session)
         if metadata:
-            text = update_stage(native.read(metadata), 'recovery_journal', journal, True)
+            text = update_stage(native.read(metadata), 'recovery_journal', journal, True, style)
             if text is not None:
                 native.publish(metadata, text)
         emit(f'Recovery journal: {journal}')
@@ -92,7 +92,7 @@ def execute(rows: list[dict], session: str, dry: bool, results: str, metadata: s
         emit(line)
     if metadata:
         native.publish(metadata, finish_stage(native.read(metadata), failed, dry, results,
-                                             bool(results) and native.is_file(results)))
+                                             bool(results) and native.is_file(results), style))
     return failed
 
 

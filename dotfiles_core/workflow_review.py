@@ -9,7 +9,7 @@ import re
 import shlex
 
 from dotfiles_core.contracts import Contract, ContractError, install_result_read, install_result_show
-from dotfiles_core.stage_results import read_stage, ARTIFACTS
+from dotfiles_core.stage_results import read_stage, ARTIFACTS, valid_exit_code
 
 STATUSES = ('pending', 'running', 'success', 'planned', 'skipped', 'failed', 'blocked', 'deferred', 'interrupted')
 UNFINISHED = ('failed', 'deferred', 'interrupted', 'running', 'blocked', 'pending')
@@ -69,7 +69,7 @@ def read_summary(session: Path, style: str) -> list[dict]:
         if (not isinstance(record, dict) or str(record.get('schema_version')) != '1'
                 or not re.fullmatch('[a-z][a-z0-9-]*', str(record.get('stage', '')))
                 or record['stage'] in seen or record.get('status') not in STATUSES
-                or not re.fullmatch('-?[0-9]+' if style == 'windows' else '[0-9]+', str(record.get('exit_code', '')))):
+                or not valid_exit_code(record.get('exit_code'), style)):
             raise ContractError('Invalid workflow summary')
         seen.add(record['stage'])
     return records
@@ -80,7 +80,7 @@ def review(session: Path, style: str) -> list[dict]:
     for record in records:
         metadata = session / (record['stage'] + '.result')
         if metadata.exists():
-            values = {item['key']: item['value'] for item in read_stage(read_text(metadata)) if item['key'] not in ARTIFACTS}
+            values = {item['key']: item['value'] for item in read_stage(read_text(metadata), style) if item['key'] not in ARTIFACTS}
             if values['stage'] != record['stage']:
                 raise ContractError('Stage result identity mismatch')
             if record['status'] != values['status'] or not record.get('reason'):
@@ -186,7 +186,7 @@ def show_status(session: Path, style: str) -> list[str]:
                             lines.append(f"  Item {identity}: {detail['status']} ({detail.get('reason', '')})")
         metadata = session / (stage + '.result')
         if metadata.exists():
-            for entry in read_stage(read_text(metadata)):
+            for entry in read_stage(read_text(metadata), style):
                 if entry['key'] == 'recovery_journal':
                     lines.append(f"  Recovery journal (inspect if configuration recovery is needed): {entry['value']}")
                 if entry['key'] == 'child_report':

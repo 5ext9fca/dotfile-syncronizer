@@ -3,7 +3,7 @@ function Invoke-InstallPlan {
     $NativeShell = (Get-Process -Id $PID).Path
     $null = Invoke-DotfilesRequest install-execute-native @{
         style='windows'; native_shell=$NativeShell; items=@($Plan); native_context=$Context;
-        results=$ResultsPath; resume=[int][bool]$Context.ResumeItems; dry=[int][bool]$Context.DryRun
+        results=$ResultsPath; resume=[int][bool]$Context.ResumeItems
         policy_path=[string]$script:DotfilesExecutionPolicyPath
     } -Stream
 }

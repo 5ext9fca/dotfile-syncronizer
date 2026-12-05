@@ -6,7 +6,10 @@ import sys
 
 from dotfiles_core.errors import AdapterError, ProtocolError
 from dotfiles_core.install_config import ROOT
+from dotfiles_core.native_installation import check_installation_dry
+from dotfiles_core.workflow_packages import boolean
 from dotfiles_core.protocol import Adapter
+from dotfiles_core.stage_results import valid_exit_code
 from dotfiles_core.workflow_rules import parse_stage_plan
 from dotfiles_core.workflow_session import Session, Stage, StageExecution, run
 
@@ -29,7 +32,7 @@ class NativeSession:
                                      style=self.style, native_context=self.context or {}))
         data = result.data
         if (set(data) != {'exit_code', 'reason'} or type(data['exit_code']) is not int
-                or not (0 if self.style == 'unix' else -0x80000000) <= data['exit_code'] <= (255 if self.style == 'unix' else 0xffffffff)
+                or not valid_exit_code(data['exit_code'], self.style)
                 or not isinstance(data['reason'], str)):
             raise ProtocolError('Malformed native workflow stage result')
         return StageExecution(data['exit_code'], data['reason'])
@@ -47,8 +50,11 @@ def request(operation: str, context: dict) -> tuple[object, list[str]]:
     if context['style'] == 'windows':
         values = context['native_context']
         stages = tuple(Stage(stage['Id'], stage['Enabled'], stage.get('Reason', ''), stage['Action']) for stage in values['StagePlan'])
+        dry = boolean(values['DryRun'])
+        if any(stage.enabled and stage.action == 'packages' for stage in stages):
+            check_installation_dry(values.get('InstallContext'), 'windows', dry)
         session = Session(values['SessionId'], Path(values['SessionPath']), values['ProfileName'], 'windows',
-                          'windows', values['DryRun'], not values.get('NoChinaMirrors', False), stages,
+                          'windows', dry, not values.get('NoChinaMirrors', False), stages,
                           values.get('ResultsPath', ''), values.get('Resume') or '')
         command = [str(shell), '-NoProfile', '-File', str(ROOT / 'lib/core-adapter.ps1')]
         native = NativeSession(Adapter({name: command for name in ('publish-report', 'workflow-stage')}), '', 'windows', values)
@@ -63,8 +69,11 @@ def request(operation: str, context: dict) -> tuple[object, list[str]]:
 
     stages = [Stage(stage.Id, stage.Enabled, stage.Reason, stage.Action)
               for stage in parse_stage_plan(value('stages.plan'))]
+    dry = boolean(value('dry_run'))
+    if any(stage.enabled and stage.action == 'packages' for stage in stages):
+        check_installation_dry(value('install.context'), 'unix', dry)
     session = Session(value('session_id'), Path(value('session_path')), value('profile_name'),
-                      value('platform'), 'unix', value('dry_run') == '1', value('china_mirrors') == '1',
+                      value('platform'), 'unix', dry, value('china_mirrors') == '1',
                       tuple(stages), value('results_path'), value('resume_session', ''), directory)
     command = [str(shell), str(ROOT / 'lib/core-adapter.sh')]
     native = NativeSession(Adapter({name: command for name in ('publish-report', 'workflow-stage')}), str(directory))

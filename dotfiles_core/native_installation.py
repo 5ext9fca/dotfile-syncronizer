@@ -10,6 +10,23 @@ from dotfiles_core.native_protocol import validate_item, OPERATIONS as NATIVE_OP
 from dotfiles_core.native_observation import NativeObservation
 
 
+def installation_dry(context: str | dict, style: str) -> bool:
+    if style == 'windows' and isinstance(context, dict):
+        value = context.get('DryRun')
+        if type(value) is bool:
+            return value
+    if style == 'unix' and isinstance(context, str):
+        fields = context.split('|')
+        if len(fields) >= 2 and fields[1] in ('0', '1'):
+            return fields[1] == '1'
+    raise ProtocolError('Invalid installation context dry-run flag')
+
+
+def check_installation_dry(context: str | dict, style: str, expected: bool) -> None:
+    if installation_dry(context, style) is not expected:
+        raise ProtocolError('Conflicting installation dry-run flags')
+
+
 @dataclass
 class NativeInstallation:
     adapter: Adapter
@@ -17,12 +34,15 @@ class NativeInstallation:
     policy_path: str = ''
     style: str = ''
 
+    def __post_init__(self) -> None:
+        if not self.style:
+            self.style = 'windows' if isinstance(self.context, dict) else 'unix'
+
     def item_context(self, item: Item, mode: str) -> dict:
         return {'item': item, 'native_context': self.context, 'mode': mode, 'policy_path': self.policy_path}
 
     def observe(self, item: Item, mode: str = 'normal') -> Item:
-        style = self.style or ('windows' if isinstance(self.context, dict) else 'unix')
-        observed = NativeObservation(self.adapter, self.context, style, self.policy_path).observe(item, mode)
+        observed = NativeObservation(self.adapter, self.context, self.style, self.policy_path).observe(item, mode)
         validate_item(observed)
         return observed
 
@@ -45,10 +65,10 @@ class NativeInstallation:
                                                           mirrors=str(int(mirrors)), wsl=str(int(wsl))))
         return self.select(items, roots, mode)
 
-    def execute(self, items: list[Item], *, dry: bool, resume: bool, results: str = '', style: str = 'unix') -> InstallationResult:
-        return execute(items, dry=dry, resume=resume, install=self.install,
+    def execute(self, items: list[Item], *, resume: bool, results: str = '') -> InstallationResult:
+        return execute(items, dry=installation_dry(self.context, self.style), resume=resume, install=self.install,
                        observe=lambda item: self.observe(item, 'resume'),
-                       publish=(lambda text: self.publish(results, text)) if results else None, style=style,
+                       publish=(lambda text: self.publish(results, text)) if results else None, style=self.style,
                        policy_path=self.policy_path)
 
 
@@ -112,8 +132,12 @@ def request(operation: str, context: dict) -> tuple[object, list[str]]:
         selected = runner.select(items, context['roots'], context['mode'])
         return selected, [schema.row(item) for item in selected]
     if operation == 'install-execute-native':
-        result = runner.execute(items, dry=str(context['dry']) == '1', resume=str(context['resume']) == '1',
-                                results=context.get('results', ''), style=style)
+        if 'dry' in context:
+            if str(context['dry']) not in ('0', '1'):
+                raise ProtocolError('Invalid installation dry-run flag')
+            check_installation_dry(runner.context, style, str(context['dry']) == '1')
+        result = runner.execute(items, resume=str(context['resume']) == '1',
+                                results=context.get('results', ''))
         if result.exit_code:
             raise AdapterError('Installation execution failed', result.exit_code)
         return {'exit_code': 0, 'rows': list(result.rows)}, []

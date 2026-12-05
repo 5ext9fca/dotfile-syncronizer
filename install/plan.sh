@@ -6,15 +6,16 @@ source "$script_dir/../lib/install-items.sh"
 # shellcheck source=../lib/plan-explain.sh
 source "$script_dir/../lib/plan-explain.sh"
 explain=0
-platform='' mirrors=1 wsl=0 items="$script_dir/../software/items"
+platform='' mirrors='' wsl=0 items="$script_dir/../software/items"
 while (( $# )); do
   case "$1" in
     --platform) platform="$2"; shift ;;
     --items) items="$2"; shift ;;
+    --china-mirrors) mirrors=1 ;;
     --no-china-mirrors) mirrors=0 ;;
     --wsl) wsl=1 ;;
     --explain) explain=1 ;;
-    *) printf 'Usage: plan.sh --platform linux.apt|linux.dnf|linux.pacman|macos|windows [--items DIR] [--no-china-mirrors] [--wsl] [--explain]\n' >&2; exit 2 ;;
+    *) printf 'Usage: plan.sh --platform linux.apt|linux.dnf|linux.pacman|macos|windows [--items DIR] [--china-mirrors|--no-china-mirrors] [--wsl] [--explain]\n' >&2; exit 2 ;;
   esac
   shift
 done

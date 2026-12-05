@@ -12,7 +12,6 @@ function New-WindowsWorkflowContext {
     $Context.ProfileExplicit = $Options.ProfileExplicit
     $Context.ProfileName = if ($Options.ProfileName) { $Options.ProfileName } else { 'windows' }
     $Context.SessionPath = Join-Path (Resolve-ApplyRoot $Context.BackupRoot) "workflow-$($Context.SessionId)"
-    $Context.InstallContext = @{ DryRun = [bool]$Context.DryRun; ProgramFiles = $Context.ProgramFiles; VsInstallerRoot = $Context.VsInstallerRoot }
     $Context.Roots = @{ home=$env:USERPROFILE; app_data=$env:APPDATA; local_app_data=$Context.ConfigRoot }
     $Context.GitSettings = @() # Personal identity is configured locally by the operator.
     $Context

@@ -94,16 +94,19 @@ class WorkflowSessionTests(unittest.TestCase):
         self.assertEqual(read_summary(session.path, 'windows')[1]['status'], 'blocked')
         self.assertFalse((session.path / 'events.tsv').exists())
 
-    def test_windows_negative_code_preserves_existing_sidecar_rejection(self):
-        # The existing sidecar contract permits unsigned decimal codes only.
-        # A native signed failure must reach that policy, producing a failed
-        # summary and blocked stages instead of abandoning a running snapshot.
-        self.native.code = -1978335212
-        result = run(replace(self.session, style='windows', platform='windows'), self.native, emit=lambda _: None)
-        self.assertEqual(result.exit_code, 65)
-        self.assertEqual(result.rows[0]['reason'], 'invalid-stage-result')
-        self.assertEqual(result.rows[1]['status'], 'blocked')
-        self.assertEqual(json.loads(Path(result.summary).read_text())[0]['exit_code'], 65)
+    def test_windows_native_code_survives_status_and_resume(self):
+        from dotfiles_core.workflow_review import show_status
+        for code in (-1978335212, 0xffffffff):
+            with self.subTest(code=code):
+                session = replace(self.session, style='windows', platform='windows', path=self.root / str(code))
+                self.native.code = code
+                result = run(session, self.native, emit=lambda _: None)
+                self.assertEqual(result.exit_code, code)
+                self.assertEqual(result.rows[1]['status'], 'blocked')
+                self.assertEqual(read_summary(session.path, 'windows')[0]['exit_code'], code)
+                self.assertIn(f'exit={code}', '\n'.join(show_status(session.path, 'windows')))
+                self.assertEqual(resume(session.path, 'windows', 'test', 'windows')['resume_stages'],
+                                 ['packages', 'configuration'])
 
     def test_invalid_sidecar_fails_and_blocks_following_stages(self):
         self.native.corrupt = True

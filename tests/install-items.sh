@@ -8,6 +8,13 @@ test_tmp="$(mktemp -d)"
 trap 'rm -rf "$test_tmp"' EXIT
 # shellcheck source=fixtures/install/materialize.sh
 source "$fixture_root/materialize.sh"
+planner=("$repo_root/install/plan.sh" --platform linux.apt --items "$fixture_root/mirror")
+"${planner[@]}" > "$test_tmp/default"
+"${planner[@]}" --no-china-mirrors > "$test_tmp/upstream"
+"${planner[@]}" --china-mirrors > "$test_tmp/mirror"
+cmp "$test_tmp/default" "$test_tmp/upstream"
+grep -Fq 'https://upstream.example/simple' "$test_tmp/default"
+grep -Fq '|mirror||eligible|' "$test_tmp/mirror"
 count=0
 while IFS=$'\t' read -r name platform mirrors wsl outcome; do
   [[ "$name" == \#* || -z "$name" ]] && continue

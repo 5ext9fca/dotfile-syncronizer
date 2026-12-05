@@ -46,7 +46,7 @@ Unix 摘要 `workflow.tsv` 使用带列名的 `|` 分隔文本，文件自身没
 
 每个执行阶段的 `<stage>.result` 是 key/value 封套：stage、status、exit_code、retry_stage、reason、report 各一次，recovery_journal/child_report 可重复。重复 key 每条保存一个路径，不把逗号当数组分隔符。日志中的自然语言不具有机器契约含义。
 
-状态读取优先使用合法 stage-result，并补充请求中尚未出现的阶段。无效 stage-result 不能把阶段变成成功；中断留下的 running 只表示未完成。旧摘要的逗号拼接引用仅供兼容展示。
+阶段结果和摘要共用平台退出码范围。Unix 保存 0 至 255，Windows 原样保存有符号 32 位或无符号 DWORD 十进制值。状态读取优先使用合法 stage-result，并补充请求中尚未出现的阶段。无效 stage-result 不能把阶段变成成功；中断留下的 running 只表示未完成。旧摘要的逗号拼接引用仅供兼容展示。
 
 恢复 journal 继续使用 apply 自己的版本化事务格式。不要将 journal、summary、request 或普通安装项配置互换。
 

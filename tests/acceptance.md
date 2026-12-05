@@ -2,6 +2,17 @@
 
 本文件记录各次变更的实际验证结果；历史记录不代表当前版本或未执行平台已通过验证。测试运行方法及 CI 状态见 [测试与验证](README.md)。
 
+## 安装状态统一（2026-12-06）
+
+环境为 macOS 27.2.1 arm64，仓库虚拟环境 Python 3.14.10。
+
+- `./tests/check.sh --strict` 的 core 套件通过 30 项，失败 0 项，按主机跳过 24 项。
+- `.venv/bin/python -B -m unittest discover -s tests/core` 最终运行 171 项，170 项通过、1 项跳过。覆盖 Windows 有符号和无符号退出码贯穿阶段结果、摘要、状态查询和续跑，安装依赖缺失时阻断执行，以及预演标志冲突时提前拒绝。
+- `bash tests/install-items.sh` 与 `bash tests/install-handlers.sh` 通过。独立计划使用临时声明核对默认上游、显式上游和镜像。Homebrew 使用替身下载与安装命令，验证可执行路径缺失时仍接受成功退出，下载和安装失败分别保留退出码。
+- `./install/macos.sh --dry-run` 与 `./install/macos.sh --profile macos-full --dry-run` 均以 packages planned 结束。
+- 变更的 Bash 文件通过语法检查及 ShellCheck。初次 ShellCheck 提示替身函数仅由被测 handler 间接调用，限定相应测试块后复测通过。全库 `./tests/check.sh --suite lint --strict` 仍报告 4 个未修改脚本的告警，涉及 `lib/deployment-lock.sh`、`apply/apply.sh`、`tests/command.sh` 和 `tests/deployment-lock.sh`。
+- 已核对根 README、安装、工作流、快照和契约文档及 AGENTS.md，更新独立计划的来源选择、续跑的观察时点及会话退出码说明。本机没有 PowerShell，未运行 Windows、Linux 或 WSL 原生检查。
+
 ## 安装、快照与镜像职责边界（2026-12-06）
 
 环境为 macOS arm64，仓库虚拟环境 Python 3.14.10。

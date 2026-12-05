@@ -24,6 +24,10 @@ def excluded(item: Mapping[str, str]) -> bool:
     return item.get('environment_status') in ('provided-by-host', 'environment-not-selected')
 
 
+def resolve_mirrors(selector: bool | None, profile_setting: str = 'none') -> bool:
+    return profile_setting == 'initialize' if selector is None else selector
+
+
 def prepare(items: Sequence[Mapping[str, str]], mirrors: bool, wsl: bool) -> list[Item]:
     """Make an offline plan without invoking any host or application probe."""
     result = []
@@ -194,7 +198,11 @@ def request(operation: str, context: dict) -> tuple[object, list[str]]:
     if operation == 'install-prepare':
         execution_policy('*', 'install')
         items = read_items(Path(context['directory']), context['platform'], Path(context.get('schema', ROOT / 'install/schema')))
-        prepared = prepare(items, str(context['mirrors']) == '1', str(context['wsl']) == '1')
+        selector = str(context.get('mirrors', ''))
+        if selector not in ('', '0', '1'):
+            raise PlanningError('Invalid mirror selector')
+        mirrors = resolve_mirrors(None if not selector else selector == '1')
+        prepared = prepare(items, mirrors, str(context['wsl']) == '1')
         return prepared, [schema.row(item) for item in prepared]
     if operation == 'install-components':
         items = context['items']

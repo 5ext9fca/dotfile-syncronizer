@@ -16,7 +16,7 @@ from dotfiles_core.software import read_catalog, profile_selection, write_catalo
 from dotfiles_core.apply_planning import Paths
 from dotfiles_core.apply_execution import NativeExecution
 from dotfiles_core.native_preflight import NativePreflight
-from dotfiles_core.native_installation import native_installation
+from dotfiles_core.native_installation import native_installation, check_installation_dry
 from dotfiles_core.workflow_preflight import Inputs, prepare, validate_plan_outputs
 from dotfiles_core.workflow_packages import NativePreparation, run as packages_run, boolean
 from dotfiles_core.workflow_session import Session, Stage, StageExecution, run as session_run
@@ -44,6 +44,8 @@ class SnapshotSession:
     def __init__(self, native, runner, directory, platform, style, dry, install, preparation, viewer, lease, detach):
         self.native, self.runner, self.directory = native, runner, directory
         self.platform, self.style, self.dry = platform, style, dry
+        if runner is not None:
+            check_installation_dry(runner.context, style, dry)
         self.install, self.preparation = install, preparation
         self.viewer, self.lease, self.detach = viewer, lease, detach
 
@@ -58,7 +60,7 @@ class SnapshotSession:
                     return self.runner.plan(str(self.directory), self.platform.branch, False,
                         self.platform.environment == 'wsl', self.install, 'normal')
                 def install(items):
-                    result = self.runner.execute(items, dry=self.dry, resume=False, results=str(report), style=self.style)
+                    result = self.runner.execute(items, resume=False, results=str(report))
                     if result.exit_code:
                         raise AdapterError('Snapshot software installation failed', result.exit_code)
                 packages_run(self.style, self.platform.branch, self.dry, refresh, install,
@@ -110,7 +112,7 @@ def restore_snapshot(path, current, shell, roots, backup, dry=False, configurati
             prepared = prepare(inputs, preflight, paths)
             session = Path(prepared.session)
             install = prepared.profile['install']
-            runner = native_installation(style, shell, preflight.install_context)
+            runner = native_installation(style, shell, preflight.install_context) if install != 'none' else None
         from dotfiles_core.workflow_preflight import assert_output
         assert_output(str(session), [str(ROOT), str(input_path), *map(str, destinations.values())], preflight, paths, style)
         preview = viewer.preview()

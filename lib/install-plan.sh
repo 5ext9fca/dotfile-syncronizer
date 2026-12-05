@@ -10,5 +10,5 @@ install_items_plan() {
       policy="$(cygpath -am "$policy")" || return
       ;;
   esac
-  dotfiles_request install-plan-native style unix native_shell "$shell" directory "$directory" platform "$2" mirrors "${3:-1}" wsl "${4:-0}" inspect "${5:-1}" native_context "${6:-}" policy_path "$policy"
+  dotfiles_request install-plan-native style unix native_shell "$shell" directory "$directory" platform "$2" mirrors "${3:-}" wsl "${4:-0}" inspect "${5:-1}" native_context "${6:-}" policy_path "$policy"
 }

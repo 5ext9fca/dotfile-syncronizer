@@ -1,10 +1,11 @@
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
 from dotfiles_core.errors import ProtocolError
 from dotfiles_core.native_protocol import arguments, finish
-from dotfiles_core.native_workflow import NativeSession
+from dotfiles_core.native_workflow import NativeSession, request
 from dotfiles_core.protocol import Request, Result, write_json
 
 
@@ -19,6 +20,17 @@ class AdapterFixture:
 
 
 class NativeWorkflowTests(unittest.TestCase):
+    def test_inconsistent_dry_run_precedes_session_publication(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            session = Path(temporary) / 'session'
+            values = dict(StagePlan=[dict(Id='packages', Enabled=True, Action='packages')],
+                          DryRun=True, InstallContext={'DryRun': False}, SessionId='fixture',
+                          SessionPath=str(session), ProfileName='windows')
+            with self.assertRaisesRegex(ProtocolError, 'Conflicting'):
+                request('workflow-session-native', dict(style='windows', native_shell=sys.executable,
+                                                       native_context=values))
+            self.assertFalse(session.exists())
+
     def test_stage_result_requires_structured_code_and_reason(self):
         for data in ({}, {'exit_code': 0}, {'exit_code': True, 'reason': ''},
                      {'exit_code': 256, 'reason': ''}, {'exit_code': 0, 'reason': []}):

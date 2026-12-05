@@ -6,6 +6,7 @@ import re
 
 from dotfiles_core.apply_planning import Entry, Paths, safe
 from dotfiles_core.errors import CoreError
+from dotfiles_core.install_planning import resolve_mirrors
 from dotfiles_core.workflow_review import resume, filter_stages
 from dotfiles_core.workflow_rules import read_profile, stage_plan, SelectedStage
 
@@ -108,8 +109,9 @@ def prepare(inputs: Inputs, operations: Operations, paths: Paths) -> Prepared:
         raise PreflightError('Unix profiles require wsl=none')
     if inputs.style == 'windows' and profile['shell'] != 'none':
         raise PreflightError('Windows requires shell=none and mirrors=none; WSL owns Unix initialization.')
-    if not inputs.mirrors_explicit and not inputs.resume_session:
-        inputs = replace(inputs, mirrors=profile['mirrors'] == 'initialize')
+    if not inputs.resume_session:
+        selector = inputs.mirrors if inputs.mirrors_explicit else None
+        inputs = replace(inputs, mirrors=resolve_mirrors(selector, profile['mirrors']))
     stages = stage_plan(inputs.style, profile, inputs.only, inputs.start, inputs.mirrors)
     if remaining:
         stages = [SelectedStage(**stage) for stage in filter_stages([stage.document() for stage in stages], list(remaining))]

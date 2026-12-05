@@ -52,7 +52,7 @@ zsh -f "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/regenerate.zsh"
 
 ## 下载源与副作用
 
-默认使用声明的上游来源；--china-mirrors / -ChinaMirrors 显式切换安装下载源，--no-china-mirrors / -NoChinaMirrors 显式使用上游。持久镜像设置仅通过独立 apply/mirrors.sh 操作。
+独立计划入口（`install/plan.sh`、`install/plan.ps1`）和默认安装 profile 均使用声明的上游来源；--china-mirrors / -ChinaMirrors 显式切换安装下载源，--no-china-mirrors / -NoChinaMirrors 显式使用上游。持久镜像设置仅通过独立 apply/mirrors.sh 操作。
 
 当前存在的软件跳过；安装成功由执行策略接受退出码判定，不做安装后验证。包管理器刷新、依赖安装及包声明的仓库操作保留；系统源文件修改前保留既有备份。原生 Pacman 更新会升级系统，Homebrew/Xcode 初始化仍可能需要用户完成外部步骤。失败后人工处理再重跑。
 

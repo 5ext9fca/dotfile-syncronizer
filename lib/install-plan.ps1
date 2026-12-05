@@ -1,9 +1,9 @@
 function Get-InstallPlan {
-    param([string]$Directory, [string]$Platform = 'windows', [bool]$Mirrors = $true,
+    param([string]$Directory, [string]$Platform = 'windows', [Nullable[bool]]$Mirrors,
         [bool]$Wsl = $false, [bool]$Inspect = $true, [hashtable]$Context = @{})
     $Items = @(Invoke-DotfilesRequest install-plan-native @{
         style='windows'; native_shell=(Get-Process -Id $PID).Path; directory=$Directory; platform=$Platform;
-        mirrors=[int]$Mirrors; wsl=[int]$Wsl; inspect=[int]$Inspect; native_context=$Context;
+        mirrors=$(if ($null -eq $Mirrors) { '' } else { [int]$Mirrors }); wsl=[int]$Wsl; inspect=[int]$Inspect; native_context=$Context;
         schema=$InstallSchemaDirectory; policy_path=[string]$script:DotfilesExecutionPolicyPath
     })
     foreach ($Value in $Items) {

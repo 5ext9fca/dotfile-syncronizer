@@ -64,7 +64,7 @@ class NativeAdapterTests(unittest.TestCase):
                 report = root / 'report.tsv'
                 adapter = Adapter({name: command for name in ('install-command', 'publish-report')})
                 with patch.dict(os.environ, PATH=directory + os.pathsep + os.environ['PATH'], DOTFILES_TEST_NATIVE_CALLS=str(calls)):
-                    result = NativeInstallation(adapter, context).execute(items, dry=False, resume=False, results=str(report), style=platform)
+                    result = NativeInstallation(adapter, context).execute(items, resume=False, results=str(report))
                 self.assertEqual(result.exit_code, 23)
                 rows = Contract.load('install-result').read(report.read_text())
                 self.assertEqual([row['status'] for row in rows], ['failed', 'blocked'])
@@ -82,7 +82,7 @@ class NativeAdapterTests(unittest.TestCase):
                 policy.write_text('\n'.join(lines) + '\n')
                 calls.write_text('')
                 with patch.dict(os.environ, PATH=directory + os.pathsep + os.environ['PATH'], DOTFILES_TEST_NATIVE_CALLS=str(calls)):
-                    result = NativeInstallation(adapter, context, str(policy)).execute(items, dry=False, resume=False, results=str(report), style=platform)
+                    result = NativeInstallation(adapter, context, str(policy)).execute(items, resume=False, results=str(report))
                 self.assertEqual(result.exit_code, 0)
                 self.assertEqual(len(calls.read_text().splitlines()), 2)
 
@@ -197,9 +197,13 @@ class NativeAdapterTests(unittest.TestCase):
                 item = prepare([dict(id='tool', method='apt' if platform == 'unix' else 'winget', packages='test.fixture', source_repo='winget')], False, False)[0]
                 runner = NativeInstallation(adapter, context)
                 report = root / 'install.tsv'
-                outcome = runner.execute([item], dry=True, resume=False, results=str(report), style=platform)
+                outcome = runner.execute([item], resume=False, results=str(report))
                 self.assertEqual(outcome.exit_code, 0)
                 self.assertEqual(Contract.load('install-result').read(report.read_text())[0]['status'], 'planned')
+                with self.assertRaisesRegex(ProtocolError, 'Conflicting'):
+                    native_request('install-execute-native', {
+                        'style': platform, 'native_shell': str(Path(shutil.which(command[0])).resolve()),
+                        'native_context': context, 'items': [item], 'dry': '0', 'resume': '0'})
                 value, lines = native_request('install-execute-native', {
                     'style': platform, 'native_shell': str(Path(shutil.which(command[0])).resolve()),
                     'native_context': context, 'items': [item], 'dry': '1', 'resume': '0', 'results': str(report)})

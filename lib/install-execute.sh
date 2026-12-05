@@ -2,7 +2,7 @@
 # Scheduling and report content belong to Python; handlers retain native execution.
 install_items_execute() {
   dotfiles_python_init || return
-  dotfiles_request install-execute-native style unix native_shell "$BASH" items "$1" native_context "$2" results "${3:-}" resume "${4:-0}" dry "$(install_context "$2" 2)" policy_path "${install_policy_file_override:-$install_policy_library_dir/../install/schema/execution.tsv}"
+  dotfiles_request install-execute-native style unix native_shell "$BASH" items "$1" native_context "$2" results "${3:-}" resume "${4:-0}" policy_path "${install_policy_file_override:-$install_policy_library_dir/../install/schema/execution.tsv}"
 }
 
 install_dispatch() {

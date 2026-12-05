@@ -11,7 +11,7 @@ from dotfiles_core.install_config import ROOT
 from dotfiles_core.install_planning import preparation
 from dotfiles_core.mirror_planning import config_file
 from dotfiles_core.mirror_rules import environment
-from dotfiles_core.native_installation import native_installation
+from dotfiles_core.native_installation import native_installation, check_installation_dry
 from dotfiles_core.protocol import Adapter
 from dotfiles_core.workflow_rules import settings
 
@@ -118,10 +118,12 @@ def request(operation: str, context: dict) -> tuple[object, list[str]]:
         repo, platform, dry = current['RepoRoot'], 'windows', boolean(current['DryRun'])
         mirrors, wsl, profile = not boolean(current.get('NoChinaMirrors', False)), False, current['Profile']
         resumed = bool(current.get('Resume'))
-        install_context = {**current['InstallContext'], 'ResumeItems': resumed}
+        install_context = current['InstallContext']
     else:
         raise ProtocolError('Unknown workflow package style')
     runner = native_installation(style, shell, install_context)
+
+    check_installation_dry(install_context, style, dry)
 
     def refresh() -> list[dict]:
         items = runner.plan(str(Path(repo) / 'software/items'), platform, mirrors, wsl,
@@ -132,7 +134,7 @@ def request(operation: str, context: dict) -> tuple[object, list[str]]:
         return items
 
     def install(items: list[dict]) -> None:
-        result = runner.execute(items, dry=dry, resume=resumed, results=context['report'], style=style)
+        result = runner.execute(items, resume=False, results=context['report'])
         if result.exit_code:
             raise AdapterError('Installation execution failed', result.exit_code)
 

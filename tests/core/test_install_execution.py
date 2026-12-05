@@ -74,6 +74,15 @@ class InstallationExecutionTests(unittest.TestCase):
         self.assertEqual(rows[2]['decision_reason'], '')
         self.assertEqual(schema.read(snapshots[0])[0]['reason'], 'checking-current-state')
 
+    def test_raw_resume_requires_preceding_install_dependencies(self):
+        items = self.items()
+        items[0].update(action='skip', install_depends_on='builder', depends_on='builder')
+        result = execute(items, dry=False, resume=True, install=self.fail,
+                         observe=lambda row: {**row, 'action': 'install'}, emit=lambda _: None)
+        self.assertEqual(result.exit_code, 65)
+        self.assertEqual([row['status'] for row in Contract.load('install-result').read(
+            Contract.load('install-result').from_rows('\n'.join(result.rows)))], ['failed', 'blocked', 'blocked'])
+
     def test_install_failure_and_dry_run(self):
         installed = []
         def install(item):

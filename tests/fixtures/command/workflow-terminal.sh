@@ -5,7 +5,7 @@ source "$1/lib/workflow.sh"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 context="$work/context"
-mkdir -p "$context" "$work/software/items" "$work/apply"
+mkdir -p "$context" "$work/software/items"
 for id in first second; do
   printf '[linux.apt]\norder=10\nmethod=apt\nsource_kind=default\npackages=%s\n' "$id" > "$work/software/items/$id.conf"
 done
@@ -42,10 +42,7 @@ for key in brew_cmd brew_prefix distro_id distro_codename inside_wsl; do workflo
 printf 'install=all\n' > "$context/profile"
 workflow_context_set "$context" config_home "$work/config"
 printf 'linux.apt|0|brew||%s\n' "$work/backup" > "$context/install.context"
-printf 'packages|1|selected||packages\nconfiguration|1|selected||configuration\n' > "$context/stages.plan"
-printf 'fish\n' > "$context/components"
-printf '#!/usr/bin/env bash\nprintf "NEXT_STAGE_OK\\n"\n' > "$work/apply/apply.sh"
-chmod +x "$work/apply/apply.sh"
+printf 'packages|1|selected||packages\n' > "$context/stages.plan"
 workflow_run_unlocked "$context"
 [[ "$(grep -c '^INPUT_OK' "$work/session/packages.log")" == 3 ]]
 [[ "$(grep -c '^STDERR_OK' "$work/session/packages.log")" == 3 ]]

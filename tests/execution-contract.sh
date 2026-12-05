@@ -42,17 +42,18 @@ workflow_context_set "$context" plan_only 0
 workflow_context_set "$context" repo_root "$2/fixture"
 workflow_context_set "$context" config_home "$2/config"
 printf 'fish\n' > "$context/components"
-mkdir -p "$2/fixture/apply"
-cat > "$2/fixture/apply/apply.sh" <<'CHILD'
+mkdir -p "$2/fixture"
+cat > "$2/fixture/action.sh" <<'CHILD'
 #!/usr/bin/env bash
 set -euo pipefail
-# --no-mirrors --results REPORT --stage-result METADATA
- grep -q '|configuration|running|' "$(dirname "$3")/events.tsv"
+# The scheduler publishes the running event before invoking the stage.
+grep -q '|configuration|running|' "$(dirname "$2")/events.tsv"
 exit 130
 CHILD
-chmod +x "$2/fixture/apply/apply.sh"
+chmod +x "$2/fixture/action.sh"
 printf 'configuration|1|requested|none|configuration\nshell|1|requested|none|shell\n' > "$context/stages.plan"
-workflow_run "$context"
+dotfiles_python_init
+"$DOTFILES_PYTHON" -B "$1"/tests/fixtures/command/session-action.py "$context" "$BASH" "$2/fixture/action.sh"
 SCRIPT
 set +e
 "$BASH" "$work/session.sh" "$repo_root" "$work" > "$work/log" 2>&1

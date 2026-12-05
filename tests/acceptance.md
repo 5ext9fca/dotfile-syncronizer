@@ -2,6 +2,16 @@
 
 本文件记录各次变更的实际验证结果；历史记录不代表当前版本或未执行平台已通过验证。测试运行方法及 CI 状态见 [测试与验证](README.md)。
 
+## 安装、快照与镜像职责边界（2026-12-06）
+
+环境为 macOS arm64，仓库虚拟环境 Python 3.14.10。
+
+- `.venv/bin/python -B -m unittest discover -s tests/core` 运行 166 项，165 项通过、1 项跳过。沙箱首轮终端用例访问 /dev/tty 失败；中间一次运行还发现测试引用已移除的 WSL 预检方法。改为验证现用查询的类型约束后，在允许终端访问的环境重跑通过。归档恢复使用替身 brew 验证硬链接确认先于安装、安装失败阻断配置，以及成功后释放租约。
+- `./tests/check.sh --strict --suite dry-run` 首轮因默认备份目录不可写失败；将 DOTFILES_BACKUP_DIR 指向可写临时目录后，4 项 macOS 检查通过、4 项 Linux 检查按主机跳过。
+- `bash tests/workflow-resume.sh` 通过。使用临时配置与备份目录运行 `bash apply/mirrors.sh --plan` 得到 apply-plan。首次并行运行镜像测试遇到共享部署锁，使用独立临时锁路径复测通过，包括 APT、DNF 和 Pacman 渲染。修改的 Bash 文件通过语法和仓库参数的 ShellCheck 检查。
+- `./tests/check.sh --strict` 完整一轮通过 27 项、失败 3 项、按主机跳过 24 项。三个 Unix 夹具沿用旧配置阶段。调整会话夹具和 packages 终端夹具后，分别运行 `bash tests/execution-contract.sh`、`bash tests/data-contract.sh` 和 `.venv/bin/python -B tests/command-terminal.py` 均通过。修正后三项为定向复测。
+- 未运行 Windows、Linux 原生验证。已核对根 README、install、apply、snapshot、workflow 文档及 AGENTS.md，内部职责变化记录在架构文档。
+
 ## 安装计划 v8 与会话来源（2026-12-06）
 
 macOS 27.2.1 arm64，仓库虚拟环境 Python 3.14.10。

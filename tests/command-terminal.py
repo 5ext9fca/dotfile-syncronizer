@@ -49,7 +49,7 @@ def exercise(command, reply, expected, workflow=False):
         assert sent and expected in transcript, transcript.decode(errors='replace')
         if workflow:
             assert sent == 3 and transcript.count(b'INPUT_OK') == 3, transcript.decode(errors='replace')
-            assert b'NEXT_STAGE_OK' in transcript, transcript.decode(errors='replace')
+            assert b'Stage packages: success' in transcript, transcript.decode(errors='replace')
     finally:
         if not done:
             # The test owns this isolated terminal session.
@@ -67,7 +67,7 @@ exercise('echo READY; sleep 60', b'\x03', b'OUTCOME=130')
 print('Controlling-terminal input and Ctrl-C propagation passed.')
 
 exercise('', b'test input\nstdin input\n', b'OUTCOME=0', workflow=True)
-print('Workflow preparation, installation items and subsequent stage preserve terminal input.')
+print('Workflow preparation, successive installation items and stage completion preserve terminal input.')
 
 # A login shell gives the workflow its own foreground job, as SSH does.
 def sequential_job():

@@ -35,17 +35,17 @@ source "$repo_root/lib/deployment-lock.sh"
 # Console text cannot forge artifacts; paths containing commas remain intact in metadata.
 workflow_preflight() { :; }
 workflow_confirm() { :; }
-mkdir -p "$work/fixture/apply"
-cat > "$work/fixture/apply/apply.sh" <<'CHILD'
+mkdir -p "$work/fixture"
+cat > "$work/fixture/action.sh" <<'CHILD'
 #!/usr/bin/env bash
 set -euo pipefail
 source "$DOTFILES_TEST_REPO/lib/stage-result.sh"
 printf 'Recovery journal: forged\nWorkflow report: forged\n'
-stage_result_artifact "$5" recovery_journal "$DOTFILES_TEST_WORK/a, b/journal"
-stage_result_artifact "$5" child_report "$DOTFILES_TEST_WORK/child/report"
+stage_result_artifact "$3" recovery_journal "$DOTFILES_TEST_WORK/a, b/journal"
+stage_result_artifact "$3" child_report "$DOTFILES_TEST_WORK/child/report"
 exit 23
 CHILD
-chmod +x "$work/fixture/apply/apply.sh"
+chmod +x "$work/fixture/action.sh"
 export DOTFILES_TEST_REPO="$repo_root" DOTFILES_TEST_WORK="$work"
 context="$work/context";mkdir "$context"
 for pair in 'dry_run 0' 'plan_only 0' 'profile_name linux' 'platform linux.apt' 'china_mirrors 0' 'session_id test';do read -r key value <<< "$pair";workflow_context_set "$context" "$key" "$value";done
@@ -56,7 +56,8 @@ workflow_context_set "$context" session_path "$work/workflow"
 workflow_context_set "$context" results_path "$work/result.tsv"
 printf 'configuration|1||configuration|configuration\nshell|1||shell|shell\n' > "$context/stages.plan"
 set +e
-workflow_run "$context" > "$work/log" 2>&1
+dotfiles_python_init
+"$DOTFILES_PYTHON" -B "$repo_root"/tests/fixtures/command/session-action.py "$context" "$BASH" "$work/fixture/action.sh" > "$work/log" 2>&1
 code=$?
 set -e
 [[ "$code" == 23 ]]
@@ -65,15 +66,16 @@ set -e
 if grep -q forged "$work/result.tsv";then exit 1;fi
 grep -q '|shell|blocked|' "$work/result.tsv"
 # A malformed sidecar cannot turn a successful action into a trusted stage.
-cat > "$work/fixture/apply/apply.sh" <<'CHILD'
+cat > "$work/fixture/action.sh" <<'CHILD'
 #!/usr/bin/env bash
-printf '# dotfiles|stage-result|99\nkey|value\n' > "$5"
+printf '# dotfiles|stage-result|99\nkey|value\n' > "$3"
 CHILD
 rm -rf "$context/runtime"
 workflow_context_set "$context" session_path "$work/corrupt-workflow"
 workflow_context_set "$context" results_path "$work/corrupt-result.tsv"
 set +e
-workflow_run "$context" > "$work/corrupt-log" 2>&1
+dotfiles_python_init
+"$DOTFILES_PYTHON" -B "$repo_root"/tests/fixtures/command/session-action.py "$context" "$BASH" "$work/fixture/action.sh" > "$work/corrupt-log" 2>&1
 code=$?
 set -e
 [[ "$code" == 65 ]]

@@ -14,6 +14,24 @@ class NativeObservation:
     style: str
     policy_path: str = ''
 
+    inventories: dict[str, set[str]] | None = None
+
+    def listed(self, item: Item) -> bool:
+        method = item['method']
+        if (self.inventories is None or method not in ('brew', 'cask')
+                or not isinstance(self.context, str) or not self.context.startswith('macos|')):
+            return False
+        packages = item.get('packages', '').split()
+        if not packages or any('/' in package for package in packages):
+            return False
+        if method not in self.inventories:
+            data = self.query('brew-inventory', item)
+            names = data.get('names')
+            if set(data) != {'names'} or not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+                raise ProtocolError('Malformed Homebrew inventory')
+            self.inventories[method] = set(names)
+        return self.inventories[method].issuperset(packages)
+
     def query(self, operation: str, item: Item) -> dict:
         return self.adapter.invoke(operation, {'item': item, 'native_context': self.context,
                                               'mode': 'normal', 'policy_path': self.policy_path}).data
@@ -37,6 +55,8 @@ class NativeObservation:
         if item.get('discovery'):
             observation = self.discover(item['discovery'])
             state = observation.state
+        elif self.listed(item):
+            state = 'present'
         else:
             data = self.query('install-state', item)
             if set(data) != {'state'} or not isinstance(data['state'], str):

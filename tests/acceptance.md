@@ -2,6 +2,15 @@
 
 本文件记录各次变更的实际验证结果；历史记录不代表当前版本或未执行平台已通过验证。测试运行方法及 CI 状态见 [测试与验证](README.md)。
 
+## macOS Homebrew 状态查询（2026-12-06）
+
+macOS 27.2.1 arm64、Python 3.14.10、Viewer 0.2.0。使用临时 HOME，关闭 Homebrew 自动更新和统计，分别对基线 70847b6 和修改后的入口运行三次 dry-run。首次基线的临时 HOME 误置于测试 checkout 内，预检按预期拒绝；移到独立目录后重跑。
+
+- `./install/macos.sh --dry-run` 和 `--profile macos-full` 的 10 和 28 项结果在各轮均一致（忽略耗时字段）。单独计数显示两套 profile 都读取 3 次 formula 清单和 3 次 cask 清单；逐项 formula 查询均为 0，逐项 cask 回退分别为 3 和 6 次。
+- 与严格测试并行，先旧后新测得默认 profile 中位数 25.88 → 34.33 秒，完整 profile 146.58 → 56.28 秒。考虑负载波动，默认 profile 又做三组新旧交替对照，中位数 49.89 → 32.30 秒。调用数比跨轮绝对耗时更稳定。
+- 原生观察单测 5 项通过，覆盖替身 Brew、清单失效和回退。Bash 语法检查、按仓库选项执行的 ShellCheck 和 git diff --check 通过。首次单文件 ShellCheck 未使用仓库选项，仅提示无法跟踪 source。
+- `./tests/check.sh --strict` 在沙箱内通过 28 项、失败 2 项、跳过 24 项。两处均因 /dev/tty 被拒绝（command-terminal 和 python-core 中的一个用例）；获准访问终端后逐一复测通过。Python 定向复测第一次从子目录启动，缺少项目导入路径，改从根目录执行通过。未运行真实安装或 Linux、Windows、WSL 原生检查。
+
 ## 安装状态统一（2026-12-06）
 
 环境为 macOS 27.2.1 arm64，仓库虚拟环境 Python 3.14.10。

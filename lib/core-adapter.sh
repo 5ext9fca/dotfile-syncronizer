@@ -121,7 +121,7 @@ case "$operation" in
     # shellcheck source=atomic-report.sh
     source "$adapter_library_dir/atomic-report.sh"
     printf '%s' "$second" | atomic_report_write "$first" "$mode" ;;
-  discovery-path|install-command|install-state|install-command-probe|install-target-check)
+  brew-inventory|discovery-path|install-command|install-state|install-command-probe|install-target-check)
     # shellcheck source=install-items.sh
     source "$adapter_library_dir/install-items.sh"
     # Consumed by the sourced install-policy adapter.
@@ -130,6 +130,19 @@ case "$operation" in
     # shellcheck disable=SC2034
     [[ "$operation" == discovery-path ]] || install_policy_file_override="$extra"
     case "$operation" in
+      brew-inventory)
+        method="$(install_field "$first" method)"
+        brew="$(install_context "$second" 3)"
+        flag=--formula
+        [[ "$method" != cask ]] || flag=--cask
+        if command -v "$brew" >/dev/null 2>&1;then
+          if install_probe_capture "$method" "$brew" list "$flag" --versions > "$payload_path";then :
+          else
+            code=$?
+            case "$code" in 1|2) ;; *) exit "$code" ;; esac
+            : > "$payload_path"
+          fi
+        fi ;;
       discovery-path)
         if install_discovery_match_path "$first" "$second" "$mode" "$extra" > "$payload_path";then :
         else code=$?;[[ "$code" == 1 ]] || exit "$code";printf '""' > "$payload_path";fi ;;

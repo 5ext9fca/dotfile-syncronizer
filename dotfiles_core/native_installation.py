@@ -57,7 +57,14 @@ class NativeInstallation:
             raise ProtocolError('Malformed native publication result')
 
     def select(self, items: list[Item], roots: str, mode: str) -> list[Item]:
-        return select(items, roots, mode, self.observe)
+        observer = NativeObservation(self.adapter, self.context, self.style, self.policy_path, inventories={})
+
+        def observe(item, mode):
+            observed = observer.observe(item, mode)
+            validate_item(observed)
+            return observed
+
+        return select(items, roots, mode, observe)
 
     def plan(self, directory: str, platform: str, mirrors: bool, wsl: bool, roots: str, mode: str) -> list[Item]:
         from dotfiles_core.install_planning import request as planning_request

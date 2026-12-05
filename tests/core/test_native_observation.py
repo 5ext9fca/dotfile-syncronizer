@@ -1,3 +1,4 @@
+import sys
 import unittest
 
 from dotfiles_core.errors import AdapterError, ProtocolError
@@ -64,3 +65,56 @@ class NativeObservationTests(unittest.TestCase):
         adapter.answers['install-state'] = {'state': [], 'extra': True}
         with self.assertRaises(ProtocolError):
             NativeObservation(adapter, '', 'unix').observe({'id': 'tool', 'method': 'apt'}, 'normal')
+
+    def test_homebrew_inventory_scoped_to_selection(self):
+        adapter = FakeObservationAdapter({'brew-inventory': {'names': ['one', 'two']},
+                                          'install-state': {'state': ''}})
+        def round_observer():
+            return NativeObservation(adapter, 'macos|1|brew', 'unix', inventories={})
+
+        observer = round_observer()
+        item = dict(id='tool', method='brew', packages='one two')
+        for mode in ('normal', 'resume'):
+            self.assertEqual(observer.observe(item, mode)['action'], 'skip')
+        self.assertEqual([op for op, _ in adapter.calls], ['brew-inventory'])
+        adapter.answers['brew-inventory'] = {'names': []}
+        for variant in (dict(packages='one missing'), dict(packages='tap/repo/one'),
+                        dict(packages='alias'), dict(method='cask')):
+            self.assertEqual(observer.observe({**item, **variant}, 'normal')['action'], 'install')
+        self.assertEqual([op for op, _ in adapter.calls].count('install-state'), 4)
+        self.assertEqual(round_observer().observe(item, 'resume')['action'], 'install')
+        adapter.answers['brew-inventory'] = AdapterError('timeout', 124)
+        with self.assertRaises(AdapterError) as failure:
+            round_observer().observe(item, 'normal')
+        self.assertEqual(failure.exception.exit_code, 124)
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'native macOS adapter')
+    def test_homebrew_selection_uses_native_inventory_and_refreshes(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from dotfiles_core.install_config import ROOT
+        from dotfiles_core.install_planning import request
+        from dotfiles_core.native_installation import native_installation
+
+        rows, _ = request('install-prepare', dict(directory=str(ROOT / 'software/items'),
+                          platform='macos', mirrors='0', wsl='0'))
+        template = next(row for row in rows if row['method'] == 'brew')
+        items = [dict(template, id=name, packages=name, discovery='', depends_on='',
+                      install_depends_on='', probe_command='') for name in ('one', 'two')]
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            brew = root / 'brew'
+            log = root / 'calls'
+            brew.write_text('#!/bin/sh\ncd "$(dirname "$0")" || exit 1\n'
+                            'echo "$*" >> calls\n'
+                            'if [ "$#" = 3 ]; then cat inventory; exit $?; fi\n'
+                            'exit 1\n')
+            brew.chmod(0o700)
+            runner = native_installation('unix', '/bin/bash', f'macos|1|{brew}|{root}||||')
+            (root / 'inventory').write_text('one 1.0\ntwo 2.0\n')
+            self.assertEqual([r['action'] for r in runner.select(items, 'all', 'normal')], ['skip', 'skip'])
+            self.assertEqual(log.read_text().splitlines(), ['list --formula --versions'])
+            (root / 'inventory').unlink()
+            self.assertEqual([r['action'] for r in runner.select(items, 'all', 'resume')], ['install', 'install'])
+            self.assertEqual(log.read_text().splitlines()[1:], ['list --formula --versions',
+                             'list --formula --versions one', 'list --formula --versions two'])

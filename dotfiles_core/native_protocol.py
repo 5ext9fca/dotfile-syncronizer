@@ -6,7 +6,7 @@ from dotfiles_core.contracts import valid_install_environment, Contract
 from dotfiles_core.errors import ProtocolError
 from dotfiles_core.protocol import Request, Result, write_json
 
-OPERATIONS = frozenset(('install-command', 'publish-report', 'discovery-path',
+OPERATIONS = frozenset(('brew-inventory', 'install-command', 'publish-report', 'discovery-path',
                         'install-state', 'install-command-probe', 'install-target-check', 'apply-query', 'workflow-stage', 'workflow-query', 'workflow-prepare-command', 'apply-effect', 'apply-restore', 'workflow-shell-command'))
 
 APPLY_BOOLEAN_QUERIES = frozenset(('equal-copy', 'equal-hardlink', 'file', 'exists', 'directory', 'readonly'))
@@ -87,6 +87,10 @@ def validate(request: Request) -> None:
             raise ProtocolError('Invalid native execution policy path')
         item = context['item']
         validate_item(item)
+        if request.operation == 'brew-inventory' and (
+                item.get('method') not in ('brew', 'cask') or not isinstance(context['native_context'], str)
+                or not context['native_context'].startswith('macos|')):
+            raise ProtocolError('Invalid Homebrew inventory request')
 
 
 def arguments(request_path: Path, output: Path, platform: str) -> None:
@@ -169,6 +173,17 @@ def finish(request_path: Path, result_path: Path, code: int, payload: Path, plat
         if not isinstance(path, str):
             raise ProtocolError('Invalid native path result')
         data = {'path': path}
+    elif code == 0 and request.operation == 'brew-inventory':
+        names = set()
+        ambiguous = set()
+        for line in payload.read_text(encoding='utf-8').splitlines():
+            fields = line.split()
+            if fields:
+                name = fields[0]
+                if len(fields) < 2 or name in names:
+                    ambiguous.add(name)
+                names.add(name)
+        data = {'names': sorted(names - ambiguous)}
     elif code == 0 and request.operation == 'install-state':
         data = {'state': payload.read_text(encoding='utf-8-sig').rstrip('\n')}
     elif code == 0 and request.operation == 'install-command-probe':

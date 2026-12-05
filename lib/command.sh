@@ -67,6 +67,8 @@ command_run() (
   if [[ -z "$capture" && -t 0 ]];then
     # Bash uses stderr for terminal foreground handoff. Stage logging may pipe
     # stderr through tee; redirect only fg, preserving the child output streams.
+    # Reclaiming the terminal from the worker must not stop our process group.
+    trap '' TTOU
     if fg %1 >/dev/null 2>/dev/tty;then code=0;else code=$?;fi
   else
     set +m

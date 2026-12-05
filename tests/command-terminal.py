@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shlex
 import signal
 import time
 
@@ -67,3 +68,45 @@ print('Controlling-terminal input and Ctrl-C propagation passed.')
 
 exercise('', b'test input\nstdin input\n', b'OUTCOME=0', workflow=True)
 print('Workflow preparation, installation items and subsequent stage preserve terminal input.')
+
+# A login shell gives the workflow its own foreground job, as SSH does.
+def sequential_job():
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.execvp(BASH, [BASH, '--norc', '-i'])
+    script = ('source "$1/lib/command.sh"; for n in 1 2 3; do '
+              'command_run mutation 0 0 "" -- echo "ITEM=$n" || exit; done')
+    pipeline = shlex.join([BASH, '-c', script, '_', str(ROOT)]) + ' 2>&1 | tee /dev/null'
+    job = shlex.join([BASH, '-o', 'pipefail', '-c', pipeline])
+    try:
+        os.write(terminal, (job + '; exit $?\n').encode())
+        transcript = b''
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if select.select([terminal], [], [], 0.1)[0]:
+                try:
+                    chunk = os.read(terminal, 8192)
+                except OSError as exc:
+                    if exc.errno != errno.EIO:
+                        raise
+                    break
+                if not chunk:
+                    break
+                transcript += chunk
+        else:
+            raise AssertionError(transcript)
+        assert os.waitpid(pid, 0)[1] == 0, transcript
+        pid = 0
+        for number in range(1, 4):
+            assert f'ITEM={number}'.encode() in transcript.splitlines(), transcript
+    finally:
+        os.close(terminal)
+        if pid:
+            try:
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+            except (ProcessLookupError, ChildProcessError):
+                pass
+
+
+sequential_job()

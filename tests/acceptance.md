@@ -144,3 +144,7 @@ macOS ARM64、Python 3.14。重新安装合并后的 Viewer 后运行 `./install
 ## 2026-12-06 Ubuntu Server 固定清单
 
 macOS、Python 3.14。Viewer 的 `./tests/check.sh --strict` 通过 28 项测试。使用 Viewer 源目录作为 catalog，按名称读取 linux-server，对比 linux-full 在 linux.apt/native 的选择并展开安装依赖，结果等于排除七项后的 35 项。Git 核对已有 profile 无差异。未执行 Ubuntu 实机预演或安装。
+
+## 2026-12-06 Unix 终端作业在命令结束后自动继续
+
+macOS 和 Ubuntu 26.04.1 LTS 均通过 tests/command-terminal.py、bash tests/command.sh 及无 TTY 连续两次执行 true。覆盖交互式父 shell、tee 阶段日志、连续三项运行、终端输入、Ctrl-C、超时及取消。Ubuntu 在隔离 checkout 上通过 linux-server --dry-run --yes。旧版在真实安装 Atuin 后再次暂停。上述回归和预演不代表修复版已完成真实安装。

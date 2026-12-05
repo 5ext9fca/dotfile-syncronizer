@@ -24,7 +24,6 @@ class ProfileV2Tests(unittest.TestCase):
             inputs = Inputs(str(ROOT), platform, style, name, 'default', '/config', '/backup', True, True, True)
             result = prepare(inputs, native, Paths())
             self.assertTrue(result.installation)
-            self.assertEqual(result.configuration, [])
             self.assertFalse(result.inputs.mirrors)
             self.assertEqual([stage.Id for stage in result.stages if stage.Enabled], ['packages'])
 

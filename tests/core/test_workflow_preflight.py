@@ -32,9 +32,6 @@ class PreflightTests(unittest.TestCase):
         result = prepare(self.inputs, self.operations, Paths())
         self.assertEqual([s.Id for s in result.stages if s.Enabled], ['packages'])
         self.assertFalse(result.inputs.mirrors)
-        self.assertEqual(result.configuration, [])
-        self.assertEqual(result.components, [])
-        self.assertIsNone(result.wsl)
         self.assertEqual(self.operations.calls, [('install', 'normal'), 'sudo'])
 
     def test_real_packages_require_sudo_but_preview_does_not(self):
@@ -49,7 +46,6 @@ class PreflightTests(unittest.TestCase):
         inputs = replace(self.inputs, platform='windows', style='windows', profile='windows-full')
         result = prepare(inputs, self.operations, Paths(case_insensitive=True))
         self.assertEqual(self.operations.calls, [('install', 'normal'), 'winget.exe'])
-        self.assertIsNone(result.wsl)
 
     def test_existing_outputs_and_overlap(self):
         self.operations.entries['/backup/report'] = Entry('link')

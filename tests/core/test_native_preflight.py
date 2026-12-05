@@ -41,23 +41,6 @@ class NativePreflightTests(unittest.TestCase):
         self.assertEqual(factory.call_args.args, ('unix', '/native-shell', 'macos|1|/brew|/prefix|/session/packages-backups|||'))
         factory.return_value.plan.assert_called_once_with((ROOT / 'software/items').as_posix(), 'macos', False, False, 'tool', 'resume')
 
-    def test_planning_scratch_is_temporary_and_uses_preview(self):
-        observed = []
-        self.native.filesystem.entry.return_value = Entry('absent')
-
-        def planning(operation, context):
-            self.assertEqual(operation, 'apply-plan-native')
-            self.assertEqual(context['preview'], '1')
-            self.assertEqual(context['selection'], ['fish'])
-            directory = Path(context['render_scratch'])
-            self.assertTrue(directory.is_dir())
-            observed.append(directory)
-            return [], []
-
-        with patch('dotfiles_core.native_preflight.apply_request', side_effect=planning):
-            self.assertEqual(self.native.configuration(self.inputs, '/session', ['fish']), [])
-        self.assertFalse(observed[0].exists())
-
     def test_native_query_results_are_typed_and_arguments_remain_literal(self):
         adapter = QueryAdapter(True)
         self.native.adapter = adapter
@@ -68,7 +51,7 @@ class NativePreflightTests(unittest.TestCase):
             self.native.command_present('tool')
         adapter.value = {}
         with self.assertRaises(ProtocolError):
-            self.native.wsl(self.inputs, {'wsl': 'FedoraLinux-44'})
+            self.native.string('brew-prefix', ['/bin/brew'])
 
     def test_unix_preflight_request_writes_only_temporary_context(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -79,15 +62,15 @@ class NativePreflightTests(unittest.TestCase):
             for name, value in values.items():
                 (directory / name).write_text(value + '\n')
             prepared = Prepared(self.inputs, '/backup/workflow-test', {'install': 'all'},
-                                (SelectedStage('configuration', True, '', 'configuration', 'configuration'),),
-                                [], ['fish'], [], [], None, ())
+                                (SelectedStage('packages', True, '', 'packages', 'packages'),),
+                                [], ())
             with patch('dotfiles_core.native_preflight.NativePreflight') as native, patch('dotfiles_core.workflow_preflight.prepare', return_value=prepared):
                 native.return_value.install_context = 'macos|1||||||'
                 value, lines = request('workflow-preflight-native', {'style': 'unix', 'directory': str(directory), 'native_shell': '/shell'})
             self.assertIsNone(value)
             self.assertEqual(lines, [])
-            self.assertEqual((directory / 'stages.plan').read_text(), 'configuration|1||configuration|configuration\n')
-            self.assertEqual((directory / 'components').read_text(), 'fish\n')
+            self.assertEqual((directory / 'stages.plan').read_text(), 'packages|1||packages|packages\n')
+            self.assertFalse((directory / 'configuration.plan').exists())
             self.assertFalse((directory / 'resume_stages').exists())
             self.assertFalse((directory / 'runtime').exists())
             (directory / 'assume_yes').write_text('invalid\n')
@@ -104,7 +87,7 @@ class NativePreflightTests(unittest.TestCase):
 
         def prepared(inputs, operations, paths):
             self.assertEqual(inputs.backup, '/resolved backup')
-            return Prepared(inputs, values['SessionPath'], {'install': 'all'}, (), [], [], [], [], None, ())
+            return Prepared(inputs, values['SessionPath'], {'install': 'all'}, (), [], ())
 
         with patch('dotfiles_core.native_preflight.NativePreflight') as native, patch('dotfiles_core.workflow_preflight.prepare', side_effect=prepared):
             native.return_value.install_context = {'DryRun': True}

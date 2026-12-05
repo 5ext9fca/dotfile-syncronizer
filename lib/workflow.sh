@@ -37,29 +37,15 @@ workflow_print_plan() {
     printf '\nStage %s:\n' "$stage"
     case "$action" in
       packages) workflow_plan_preparation "$context";install_explain_plan "$(cat "$context/install.plan")" "$(workflow_context_get "$context" platform)" "$(workflow_profile_value "$(cat "$context/profile")" install)" "$(workflow_context_get "$context" repo_root)/software/items";contract_write install-plan "$(cat "$context/install.plan")" ;;
-      configuration) apply_explain_plan "$(cat "$context/configuration.plan")";contract_write apply-plan "$(cat "$context/configuration.plan")" ;;
-      mirrors) printf 'Lifecycle: initialize (preserve existing settings)\n';apply_explain_plan "$(cat "$context/mirrors.plan")";contract_write apply-plan "$(cat "$context/mirrors.plan")" ;;
-      shell) printf 'Set login shell to Fish; recheck executable and account at execution.\n' ;;
       *) printf 'error: unsupported Unix action: %s\n' "$action" >&2;return 1 ;;
     esac
   done < "$context/stages.plan"
 }
 workflow_execute_stage() {
-  local context="$1" action="$2" report="$3" metadata="${4:-}" repo config_home session component component_args=() args=()
-  repo="$(workflow_context_get "$context" repo_root)";config_home="$(workflow_context_get "$context" config_home)";session="$(workflow_context_get "$context" session_path)"
+  local context="$1" action="$2" report="$3"
   case "$action" in
     packages)
       dotfiles_request workflow-packages-native style unix native_shell "$BASH" directory "$context" report "$report" ;;
-    configuration)
-      while IFS= read -r component;do component_args+=("$component");done < "$context/components"
-      args=(--no-mirrors --results "$report" --stage-result "$metadata")
-      if [[ "$(workflow_context_get "$context" dry_run)" == 1 ]];then args+=(--dry-run);fi
-      XDG_CONFIG_HOME="$config_home" DOTFILES_BACKUP_DIR="$session/configuration" "$repo/apply/apply.sh" "${args[@]}" "${component_args[@]}" ;;
-    mirrors)
-      args=(--initialize --results "$report" --stage-result "$metadata" --config "$(workflow_context_get "$context" mirror_config)")
-      if [[ "$(workflow_context_get "$context" dry_run)" == 1 ]];then args+=(--dry-run);fi
-      XDG_CONFIG_HOME="$config_home" DOTFILES_BACKUP_DIR="$session/mirrors" "$repo/apply/mirrors.sh" "${args[@]}" ;;
-    shell) dotfiles_request workflow-shell-native native_shell "$BASH" directory "$context" ;;
     *) printf 'error: unsupported Unix action: %s\n' "$action" >&2;return 1 ;;
   esac
 }

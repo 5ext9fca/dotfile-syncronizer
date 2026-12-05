@@ -5,11 +5,9 @@ from typing import Protocol
 import re
 
 from dotfiles_core.apply_planning import Entry, Paths, safe
-from dotfiles_core.apply_rules import read_items
 from dotfiles_core.errors import CoreError
-from dotfiles_core.install_planning import components
 from dotfiles_core.workflow_review import resume, filter_stages
-from dotfiles_core.workflow_rules import read_profile, stage_plan, SelectedStage, will_install
+from dotfiles_core.workflow_rules import read_profile, stage_plan, SelectedStage
 
 
 class PreflightError(CoreError):
@@ -50,10 +48,6 @@ class Prepared:
     profile: dict[str, str]
     stages: tuple[SelectedStage, ...]
     installation: list[dict]
-    components: list[str]
-    configuration: list[dict]
-    mirrors: list[dict]
-    wsl: dict | None
     resume_stages: tuple[str, ...]
 
 
@@ -63,13 +57,7 @@ class Operations(Protocol):
     def anchor(self, path: str) -> str: ...
     def command_present(self, name: str) -> bool: ...
     def installation(self, inputs: Inputs, profile: dict, session: str, mode: str) -> list[dict]: ...
-    def configuration(self, inputs: Inputs, session: str, selection: list[str]) -> list[dict]: ...
-    def mirrors(self, inputs: Inputs, session: str) -> list[dict]: ...
     def mirror_config(self, inputs: Inputs) -> None: ...
-    def shell(self, inputs: Inputs, installing_fish: bool) -> None: ...
-    def git_path(self, inputs: Inputs) -> str: ...
-    def git_probe(self, inputs: Inputs, executable: str, key: str) -> None: ...
-    def wsl(self, inputs: Inputs, profile: dict) -> dict: ...
 
 
 def assert_output(path: str, protected: list[str], operations: Operations, paths: Paths, style: str) -> None:
@@ -129,22 +117,10 @@ def prepare(inputs: Inputs, operations: Operations, paths: Paths) -> Prepared:
     session = paths.join(inputs.backup, 'workflow-' + inputs.session_id)
     installation = (operations.installation(inputs, profile, session, 'resume' if remaining else 'normal')
                     if profile['install'] != 'none' else [])
-    definitions = [] if profile['schema_version'] == '3' else read_items(Path(inputs.repo) / 'apply/items', inputs.style)
-    available = [item.id for item in definitions]
-    selection = components(profile['components'], installation, available)
     enabled = [stage for stage in stages if stage.Enabled]
     roots = dict(inputs.roots) if inputs.roots else {'config_home': inputs.config, 'local_app_data': inputs.config}
     protected = [inputs.repo]
-    for key in {item.target_root for item in definitions if item.id in selection}:
-        value = roots.get(key, '')
-        if not value or not paths.module.isabs(value):
-            raise PreflightError(f'Missing or non-absolute target root: {key}')
-        roots[key] = operations.resolve_root(value)
-        if key != 'home':
-            protected.append(roots[key])
     inputs = replace(inputs, roots=roots, config=roots.get('config_home' if inputs.style == 'unix' else 'local_app_data', inputs.config))
-    if inputs.style == 'windows' and any(stage.Preflight == 'git' for stage in enabled):
-        protected += inputs.native.get('git_config_paths', [])
     assert_output(session, protected, operations, paths, inputs.style)
     if inputs.results:
         # Keep Windows' lexical full path, while Unix resolves its parent.
@@ -159,7 +135,6 @@ def prepare(inputs: Inputs, operations: Operations, paths: Paths) -> Prepared:
         entry = operations.entry(parent)
         if entry.kind != 'directory' or (inputs.style == 'unix' and not entry.writable):
             raise PreflightError('Results parent must exist and be writable')
-    configuration, mirrors, wsl = [], [], None
     mutating = not inputs.dry and not inputs.plan_only
     for stage in enabled:
         match stage.Preflight:
@@ -171,35 +146,6 @@ def prepare(inputs: Inputs, operations: Operations, paths: Paths) -> Prepared:
                         raise PreflightError('Packages require sudo')
                 elif not operations.command_present('winget.exe'):
                     raise PreflightError('WinGet is required; install Microsoft App Installer first.')
-            case 'configuration':
-                configuration = operations.configuration(inputs, session, selection) if selection else []
-            case 'mirrors':
-                mirrors = operations.mirrors(inputs, session)
-            case 'shell':
-                installing = will_install(stages, installation, 'fish')
-                operations.shell(inputs, installing)
-            case 'git':
-                executable = operations.git_path(inputs)
-                if operations.entry(executable).kind == 'absent':
-                    if not (any(current.Action == 'packages' for current in enabled) and any(item['id'] == 'git' for item in installation)):
-                        raise PreflightError('Git stage requires an installed Git executable or the selected git item.')
-                else:
-                    for setting in inputs.native.get('git_settings', []):
-                        operations.git_probe(inputs, executable, setting['Key'])
-            case 'wsl':
-                wsl = operations.wsl(inputs, profile)
             case _:
                 raise PreflightError(f'Unsupported workflow prerequisite: {stage.Preflight}')
-    validate_plan_outputs([session, inputs.results], configuration + mirrors, paths)
-    if inputs.style == 'unix':
-        combined = [*configuration, *mirrors]
-        targets = [row['target'] for row in combined if row.get('source') and row['reason'] != 'excluded']
-        if len(targets) != len(set(targets)):
-            raise PreflightError('Overlapping configuration and mirror targets')
-        validate_plan_outputs([session, inputs.results], combined, paths)
-        if inputs.results and any(inputs.results in (row.get('source'), row['target']) for row in combined):
-            raise PreflightError('Result file overlaps a deployment source or destination')
-        if mutating and any(row['privilege'] == 'sudo' for row in combined) and not operations.command_present('sudo'):
-            raise PreflightError('Selected file operations require sudo')
-    return Prepared(inputs, session, profile, tuple(stages), installation, selection,
-                    configuration, mirrors, wsl, remaining)
+    return Prepared(inputs, session, profile, tuple(stages), installation, remaining)

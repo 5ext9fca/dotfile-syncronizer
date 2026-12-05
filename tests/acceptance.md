@@ -148,3 +148,5 @@ macOS、Python 3.14。Viewer 的 `./tests/check.sh --strict` 通过 28 项测试
 ## 2026-12-06 Unix 终端作业在命令结束后自动继续
 
 macOS 和 Ubuntu 26.04.1 LTS 均通过 tests/command-terminal.py、bash tests/command.sh 及无 TTY 连续两次执行 true。覆盖交互式父 shell、tee 阶段日志、连续三项运行、终端输入、Ctrl-C、超时及取消。Ubuntu 在隔离 checkout 上通过 linux-server --dry-run --yes。旧版在真实安装 Atuin 后再次暂停。上述回归和预演不代表修复版已完成真实安装。
+
+随后在同一台 Ubuntu 主机部署修复版 143db73。首次 sudo 授权后运行 linux-server --yes，真实 packages 阶段自动完成，耗时 1032 秒，退出码 0。35 项中 27 项因已存在而跳过，8 项安装成功，包括最后经 APT 安装的 Tailscale。macOS 完整 tests/check.sh --strict 通过 30 项，失败 0 项，跳过 24 项。
